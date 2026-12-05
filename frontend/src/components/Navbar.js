@@ -90,7 +90,7 @@ export default function Navbar() {
 
   return (
     <div className="sticky top-3 z-50 mx-auto w-full max-w-7xl px-3 sm:px-6 lg:px-8">
-      <nav className="relative flex h-16 items-center justify-between rounded-2xl border border-slate-200/80 bg-white/75 px-3 shadow-lg shadow-slate-900/[0.04] backdrop-blur-xl transition-all duration-300 dark:border-zinc-800/80 dark:bg-zinc-950/75 dark:shadow-black/20 sm:px-5">
+      <nav className="relative flex h-16 items-center justify-between rounded-2xl border border-slate-200 bg-white px-3 shadow-lg shadow-slate-900/[0.04] dark:border-zinc-800 dark:bg-zinc-950 dark:shadow-black/20 sm:px-5">
         {/* Left: Brand Logo */}
         <div className="flex shrink-0 items-center gap-2">
           <Logo
@@ -111,10 +111,10 @@ export default function Navbar() {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`relative inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
+                className={`relative inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold ${
                   isActive
-                    ? 'bg-slate-900 text-white shadow-xs dark:bg-zinc-100 dark:text-zinc-900'
-                    : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-zinc-800/80 dark:hover:text-zinc-100'
+                    ? 'bg-indigo-600 text-white shadow-xs dark:bg-indigo-500 dark:text-white'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
                 }`}
               >
                 {item.label}
@@ -417,7 +417,7 @@ export default function Navbar() {
 
       {/* Mobile Dropdown Panel */}
       {mobileMenuOpen && (
-        <div className="mt-2 flex flex-col gap-1 rounded-2xl border border-slate-200/80 bg-white/95 p-3 shadow-xl backdrop-blur-xl lg:hidden dark:border-zinc-800 dark:bg-zinc-950/95">
+        <div className="mt-2 flex flex-col gap-1 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl lg:hidden dark:border-zinc-800 dark:bg-zinc-950">
           {user?.role === 'admin' && (
             <Link
               href="/admin"
@@ -444,9 +444,9 @@ export default function Navbar() {
                 key={item.href}
                 href={item.href}
                 onClick={() => setMobileMenuOpen(false)}
-                className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${
+                className={`rounded-lg px-3 py-2 text-sm font-semibold ${
                   isActive
-                    ? 'bg-slate-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                    ? 'bg-indigo-600 text-white dark:bg-indigo-500 dark:text-white'
                     : 'text-slate-600 hover:bg-slate-100 dark:text-zinc-400 dark:hover:bg-zinc-800'
                 }`}
               >

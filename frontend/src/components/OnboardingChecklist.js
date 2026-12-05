@@ -59,7 +59,7 @@ export default function OnboardingChecklist({ onDemoLoaded }) {
         </div>
       )}
 
-      <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-indigo-200 bg-white/80 p-4 dark:border-indigo-900/50 dark:bg-zinc-900/80">
+      <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-indigo-200 bg-white p-4 dark:border-indigo-900/50 dark:bg-zinc-900">
         <div className="flex-1">
           <span className="text-sm font-bold text-slate-900 dark:text-white">
             Want to see ForecastIQ in action right now?
