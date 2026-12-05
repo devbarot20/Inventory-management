@@ -89,8 +89,9 @@ export default function Navbar() {
   const highCount = alerts.filter((a) => a.riskLevel === 'high').length;
 
   return (
-    <div className="sticky top-3 z-50 mx-auto w-full max-w-7xl px-3 sm:px-6 lg:px-8">
-      <nav className="relative flex h-16 items-center justify-between rounded-2xl border border-slate-200 bg-white px-3 shadow-lg shadow-slate-900/[0.04] dark:border-zinc-800 dark:bg-zinc-950 dark:shadow-black/20 sm:px-5">
+    <header className="sticky top-0 z-50 w-full border-b border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
+      <div className="mx-auto w-full max-w-7xl px-3 sm:px-6 lg:px-8">
+        <nav className="relative flex h-16 items-center justify-between">
         {/* Left: Brand Logo */}
         <div className="flex shrink-0 items-center gap-2">
           <Logo
@@ -114,7 +115,7 @@ export default function Navbar() {
                 className={`relative inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold ${
                   isActive
                     ? 'bg-indigo-600 text-white shadow-xs dark:bg-indigo-500 dark:text-white'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
+                    : 'text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
                 }`}
               >
                 {item.label}
@@ -413,11 +414,11 @@ export default function Navbar() {
             )}
           </button>
         </div>
-      </nav>
+        </nav>
 
-      {/* Mobile Dropdown Panel */}
-      {mobileMenuOpen && (
-        <div className="mt-2 flex flex-col gap-1 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl lg:hidden dark:border-zinc-800 dark:bg-zinc-950">
+        {/* Mobile Dropdown Panel */}
+        {mobileMenuOpen && (
+          <div className="mb-3 flex flex-col gap-1 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl lg:hidden dark:border-zinc-800 dark:bg-zinc-950">
           {user?.role === 'admin' && (
             <Link
               href="/admin"
@@ -447,7 +448,7 @@ export default function Navbar() {
                 className={`rounded-lg px-3 py-2 text-sm font-semibold ${
                   isActive
                     ? 'bg-indigo-600 text-white dark:bg-indigo-500 dark:text-white'
-                    : 'text-slate-600 hover:bg-slate-100 dark:text-zinc-400 dark:hover:bg-zinc-800'
+                    : 'text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 dark:text-zinc-400 dark:hover:bg-zinc-800'
                 }`}
               >
                 {item.label}
@@ -486,8 +487,9 @@ export default function Navbar() {
               </button>
             </div>
           )}
-        </div>
-      )}
-    </div>
+          </div>
+        )}
+      </div>
+    </header>
   );
 }
