@@ -21,24 +21,23 @@ function createApp() {
 
   const normalizeOrigin = (o) => (typeof o === 'string' ? o.trim().replace(/\/+$/, '') : o);
 
+  const allowedList = (env.corsOrigin || '')
+    .split(',')
+    .map((item) => normalizeOrigin(item))
+    .filter(Boolean);
+
   const corsOptions = {
     origin: (requestOrigin, callback) => {
       // Allow requests with no origin (e.g. mobile apps, curl, server-to-server)
       if (!requestOrigin) return callback(null, true);
 
-      // If wildcard or not configured, allow all origins
-      if (!env.corsOrigin || env.corsOrigin === '*') {
+      // Allow-all is opt-in for local development only.
+      if (!env.isProduction && (!allowedList.length || allowedList.includes('*'))) {
         return callback(null, true);
       }
 
-      const allowedList = env.corsOrigin
-        .split(',')
-        .map((item) => normalizeOrigin(item))
-        .filter(Boolean);
-
       const normalizedRequest = normalizeOrigin(requestOrigin);
-
-      if (allowedList.includes('*') || allowedList.includes(normalizedRequest)) {
+      if (allowedList.includes(normalizedRequest)) {
         return callback(null, true);
       }
 
@@ -49,6 +48,11 @@ function createApp() {
 
   app.use(securityHeaders);
   app.use(cors(corsOptions));
+
+  // Stripe webhooks must receive the raw body for signature verification.
+  app.use('/api/billing/webhook', express.raw({ type: 'application/json', limit: '1mb' }));
+  app.use('/billing/webhook', express.raw({ type: 'application/json', limit: '1mb' }));
+
   app.use(express.json({ limit: '1mb' }));
 
   // Root welcome route for cloud health probes & browser visits

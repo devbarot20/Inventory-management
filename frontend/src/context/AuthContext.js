@@ -153,13 +153,8 @@ export function AuthProvider({ children }) {
     return res.user;
   }, []);
 
-  const changePlan = useCallback(async (plan) => {
-    const res = await apiFetch('/auth/plan', {
-      method: 'PATCH',
-      body: JSON.stringify({ plan }),
-    });
-    setUser(res.user);
-    return res.user;
+  const changePlan = useCallback(async () => {
+    throw new Error('Plan changes are handled through billing checkout.');
   }, []);
 
   const refreshUser = useCallback(async () => {

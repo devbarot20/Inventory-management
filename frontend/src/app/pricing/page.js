@@ -33,7 +33,7 @@ const PLANS = [
 const ORDER = ['starter', 'growth', 'scale'];
 
 export default function PricingPage() {
-  const { user, openAuthModal, changePlan } = useAuth();
+  const { user, openAuthModal } = useAuth();
   const [busy, setBusy] = useState(null);
   const [message, setMessage] = useState(null);
 
@@ -48,7 +48,10 @@ export default function PricingPage() {
     setBusy(plan.id);
     try {
       if (plan.id === 'starter') {
-        await changePlan('starter');
+        await apiFetch('/billing/create-checkout-session', {
+          method: 'POST',
+          body: JSON.stringify({ planKey: 'starter' }),
+        });
         setMessage({ type: 'ok', text: `You are now on the Starter plan.` });
         return;
       }
@@ -62,10 +65,9 @@ export default function PricingPage() {
         }),
       });
 
-      if (res.url) {
+      if (res.url && !res.simulated) {
         window.location.assign(res.url);
       } else {
-        await changePlan(plan.id);
         setMessage({ type: 'ok', text: `You are now on the ${plan.name} plan.` });
       }
     } catch (e) {

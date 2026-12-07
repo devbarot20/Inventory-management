@@ -1,10 +1,31 @@
 'use strict';
 
 const { parse } = require('csv-parse/sync');
-const { Product, SalesHistory, StockSnapshot } = require('../models');
+const { Product, SalesHistory, StockSnapshot, User } = require('../models');
 const { SKU_PATTERN, toUtcDay } = require('../models/common');
 const ApiError = require('../errors/ApiError');
 const { toOwnerId } = require('../utils/ownership');
+const { getPlan } = require('../config/plans');
+
+async function assertCanCreateProducts(owner, skus) {
+  const unique = [...new Set(skus.map((s) => String(s).toUpperCase()))];
+  if (unique.length === 0) return;
+  const existing = await Product.find({ createdBy: owner, sku: { $in: unique } }).select('sku').lean();
+  const existingSet = new Set(existing.map((p) => p.sku));
+  const newCount = unique.filter((sku) => !existingSet.has(sku)).length;
+  if (newCount <= 0) return;
+  const user = await User.findById(owner).select('plan').lean();
+  const plan = getPlan(user?.plan);
+  const limit = plan.maxProducts;
+  if (!Number.isFinite(limit)) return;
+  const used = await Product.countDocuments({ createdBy: owner });
+  if (used + newCount > limit) {
+    throw ApiError.forbidden(
+      `${plan.name} plan limit reached: ${limit} products. Import would create ${newCount} new product(s).`,
+      { code: 'PLAN_LIMIT', resource: 'products', limit, used },
+    );
+  }
+}
 
 const VALID_IMPORT_TYPES = Object.freeze(['products', 'sales_history', 'stock_snapshots']);
 
@@ -239,13 +260,17 @@ async function processCsvImport(csvContent, type, userId) {
 
   if (validRows.length > 0) {
     if (type === 'products') {
+      await assertCanCreateProducts(owner, validRows.map((p) => p.sku));
       const operations = validRows.map((p) => {
-        const updateDoc = { name: p.name };
+        const updateDoc = { name: p.name, createdBy: owner };
         if (p.category !== undefined) updateDoc.category = p.category;
         if (p.price !== undefined) updateDoc.price = p.price;
         if (p.costPrice !== undefined) updateDoc.costPrice = p.costPrice;
         if (p.size !== undefined) updateDoc.size = p.size;
         if (p.color !== undefined) updateDoc.color = p.color;
+        if (p.supplierName !== undefined) updateDoc.supplierName = p.supplierName;
+        if (p.supplierEmail !== undefined) updateDoc.supplierEmail = p.supplierEmail;
+        if (p.leadTimeDays !== undefined) updateDoc.leadTimeDays = p.leadTimeDays;
 
         return {
           updateOne: {
@@ -263,10 +288,11 @@ async function processCsvImport(csvContent, type, userId) {
     } else if (type === 'sales_history') {
       // Ensure products exist stubs
       const uniqueSkus = [...new Set(validRows.map((r) => r.sku))];
+      await assertCanCreateProducts(owner, uniqueSkus);
       const productOps = uniqueSkus.map((sku) => ({
         updateOne: {
           filter: { sku, createdBy: owner },
-          update: { $setOnInsert: { sku, name: sku } },
+          update: { $setOnInsert: { sku, name: sku, createdBy: owner } },
           upsert: true,
         },
       }));
@@ -290,10 +316,11 @@ async function processCsvImport(csvContent, type, userId) {
     } else if (type === 'stock_snapshots') {
       // Ensure products exist stubs
       const uniqueSkus = [...new Set(validRows.map((r) => r.sku))];
+      await assertCanCreateProducts(owner, uniqueSkus);
       const productOps = uniqueSkus.map((sku) => ({
         updateOne: {
           filter: { sku, createdBy: owner },
-          update: { $setOnInsert: { sku, name: sku } },
+          update: { $setOnInsert: { sku, name: sku, createdBy: owner } },
           upsert: true,
         },
       }));

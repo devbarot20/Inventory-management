@@ -52,28 +52,18 @@ async function verifyEmail(token) {
   return user;
 }
 
-async function register({ name, email, password, adminKey }) {
+async function register({ name, email, password }) {
   const existingUser = await User.findOne({ email });
   if (existingUser) {
     throw ApiError.conflict('An account with this email already exists');
-  }
-
-  let role = 'user';
-  if (adminKey) {
-    const validKey = process.env.ADMIN_REGISTRATION_KEY || 'forecastiq-admin-secret-2026';
-    if (adminKey !== validKey) {
-      throw ApiError.badRequest('Invalid Admin Secret Key. Registration as administrator denied.');
-    }
-    role = 'admin';
   }
 
   const user = await User.create({
     name,
     email,
     password,
-    role,
-    emailVerificationRequired: role === 'admin' ? false : env.emailVerificationEnabled,
-    emailVerifiedAt: role === 'admin' ? new Date() : undefined,
+    role: 'user',
+    emailVerificationRequired: env.emailVerificationEnabled,
   });
 
   if (env.emailVerificationEnabled) {
@@ -107,11 +97,6 @@ async function login({ email, password }) {
   };
 }
 
-async function changePlan(user, plan) {
-  user.plan = plan;
-  await user.save();
-  return user;
-}
 
 async function updateProfile(userId, { name, notificationPreferences, currency }) {
   const user = await User.findById(userId);
@@ -196,7 +181,6 @@ module.exports = {
   verifyEmail,
   requestPasswordReset,
   resetPassword,
-  changePlan,
   updateProfile,
   changePassword,
   register,

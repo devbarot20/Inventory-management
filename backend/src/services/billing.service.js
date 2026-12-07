@@ -5,6 +5,19 @@ const { User } = require('../models');
 const { PLANS } = require('../config/plans');
 const ApiError = require('../errors/ApiError');
 
+function toSafeAppUrl(url, fallbackPath) {
+  const fallback = new URL(fallbackPath, env.appUrl).toString();
+  if (typeof url !== 'string' || !url.trim()) return fallback;
+  try {
+    const parsed = new URL(url);
+    const app = new URL(env.appUrl);
+    if (parsed.origin !== app.origin) return fallback;
+    return parsed.toString();
+  } catch {
+    return fallback;
+  }
+}
+
 let stripeClient = null;
 if (env.stripeSecretKey) {
   try {
@@ -39,6 +52,8 @@ async function createCheckoutSession({ user, planKey, successUrl, cancelUrl }) {
 
   const defaultSuccess = `${env.appUrl}/settings?payment=success&plan=${planKey}&session_id={CHECKOUT_SESSION_ID}`;
   const defaultCancel = `${env.appUrl}/pricing`;
+  const safeSuccessUrl = toSafeAppUrl(successUrl, defaultSuccess);
+  const safeCancelUrl = toSafeAppUrl(cancelUrl, defaultCancel);
 
   // Real Stripe Mode
   if (stripeClient) {
@@ -76,8 +91,8 @@ async function createCheckoutSession({ user, planKey, successUrl, cancelUrl }) {
         userId: user._id.toString(),
         planKey,
       },
-      success_url: successUrl || defaultSuccess,
-      cancel_url: cancelUrl || defaultCancel,
+      success_url: safeSuccessUrl,
+      cancel_url: safeCancelUrl,
     });
 
     return {
@@ -87,7 +102,11 @@ async function createCheckoutSession({ user, planKey, successUrl, cancelUrl }) {
     };
   }
 
-  // Simulated Mode (Graceful demo & development fallback)
+  // Simulated mode is only for local/dev/test convenience.
+  if (env.isProduction) {
+    throw ApiError.badRequest('Billing provider is not configured.');
+  }
+
   user.plan = planKey;
   user.stripeSubscriptionId = `sub_mock_${Date.now()}`;
   await user.save();
@@ -105,7 +124,7 @@ async function createCheckoutSession({ user, planKey, successUrl, cancelUrl }) {
  * Creates a Stripe Billing Customer Portal session to manage cards and invoices.
  */
 async function createPortalSession({ user, returnUrl }) {
-  const targetReturn = returnUrl || `${env.appUrl}/settings`;
+  const targetReturn = toSafeAppUrl(returnUrl, `${env.appUrl}/settings`);
 
   if (stripeClient && user.stripeCustomerId) {
     const portal = await stripeClient.billingPortal.sessions.create({
@@ -128,16 +147,31 @@ async function createPortalSession({ user, returnUrl }) {
 async function processWebhook(rawBody, signature) {
   let event;
 
-  if (stripeClient && env.stripeWebhookSecret && signature) {
-    event = stripeClient.webhooks.constructEvent(rawBody, signature, env.stripeWebhookSecret);
-  } else if (typeof rawBody === 'string') {
-    try {
-      event = JSON.parse(rawBody);
-    } catch {
-      event = { type: 'unknown' };
+  if (stripeClient && env.stripeWebhookSecret) {
+    if (!signature) {
+      throw ApiError.badRequest('Missing Stripe signature header');
     }
+    const payload = Buffer.isBuffer(rawBody) ? rawBody : Buffer.from(String(rawBody || ''));
+    event = stripeClient.webhooks.constructEvent(payload, signature, env.stripeWebhookSecret);
   } else {
-    event = rawBody || {};
+    if (env.isProduction) {
+      throw ApiError.badRequest('Stripe webhook verification is not configured');
+    }
+    if (typeof rawBody === 'string') {
+      try {
+        event = JSON.parse(rawBody);
+      } catch {
+        event = { type: 'unknown' };
+      }
+    } else if (Buffer.isBuffer(rawBody)) {
+      try {
+        event = JSON.parse(rawBody.toString('utf8'));
+      } catch {
+        event = { type: 'unknown' };
+      }
+    } else {
+      event = rawBody || {};
+    }
   }
 
   switch (event.type) {

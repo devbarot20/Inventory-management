@@ -2,7 +2,7 @@
 
 const request = require('supertest');
 const createApp = require('../src/app');
-const { Product } = require('../src/models');
+const { Product, User } = require('../src/models');
 const { startTestDB, clearTestDB, stopTestDB } = require('./helpers/db');
 
 beforeAll(startTestDB);
@@ -15,7 +15,6 @@ describe('Subscription plans', () => {
   let userId;
 
   const auth = () => ({ Authorization: `Bearer ${token}` });
-  const setPlan = (plan) => request(app).patch('/api/auth/plan').set(auth()).send({ plan });
 
   beforeAll(() => {
     app = createApp();
@@ -49,16 +48,9 @@ describe('Subscription plans', () => {
     expect(res.body.usage).toEqual({ products: 1, campaigns: 0 });
   });
 
-  it('lets a user change plan and rejects unknown plans', async () => {
-    const ok = await setPlan('growth');
-    expect(ok.status).toBe(200);
-    expect(ok.body.user.plan).toBe('growth');
-
-    const bad = await setPlan('enterprise');
-    expect(bad.status).toBe(400);
-
-    const anon = await request(app).patch('/api/auth/plan').send({ plan: 'scale' });
-    expect(anon.status).toBe(401);
+  it('does not allow self-serve plan escalation via auth endpoint', async () => {
+    const res = await request(app).patch('/api/auth/plan').set(auth()).send({ plan: 'growth' });
+    expect([404, 405]).toContain(res.status);
   });
 
   it('blocks product creation beyond the starter limit of 25', async () => {
@@ -72,7 +64,7 @@ describe('Subscription plans', () => {
     expect(res.status).toBe(403);
     expect(res.body.error.details.code).toBe('PLAN_LIMIT');
 
-    await setPlan('growth');
+    await User.findByIdAndUpdate(userId, { plan: 'growth' });
     const after = await request(app)
       .post('/api/products')
       .set(auth())
@@ -81,7 +73,7 @@ describe('Subscription plans', () => {
   });
 
   it('blocks flash-sale creation beyond 3 campaigns on starter', async () => {
-    await Product.create({ sku: 'TEE-01', name: 'Vintage Tee' });
+    await Product.create({ sku: 'TEE-01', name: 'Vintage Tee', createdBy: userId });
     const payload = (n) => ({
       name: `Sale ${n}`,
       startDate: '2026-12-01T00:00:00Z',
@@ -106,7 +98,7 @@ describe('Subscription plans', () => {
     expect(denied.status).toBe(403);
     expect(denied.body.error.details.code).toBe('PLAN_FEATURE');
 
-    await setPlan('growth');
+    await User.findByIdAndUpdate(userId, { plan: 'growth' });
     const allowed = await request(app)
       .post('/api/import/csv')
       .set(auth())

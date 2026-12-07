@@ -82,14 +82,6 @@ async function getUsage(req, res, next) {
   }
 }
 
-async function updatePlan(req, res, next) {
-  try {
-    const user = await authService.changePlan(req.user, req.body.plan);
-    res.status(200).json({ user });
-  } catch (err) {
-    next(err);
-  }
-}
 
 async function updateProfile(req, res, next) {
   try {
@@ -131,7 +123,6 @@ module.exports = {
   getMe,
   updateProfile,
   changePassword,
-  updatePlan,
   getUsage,
   checkAdmin,
 };

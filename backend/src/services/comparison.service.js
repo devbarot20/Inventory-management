@@ -164,7 +164,7 @@ async function recordActuals({ saleEventId, actualRecords, actualSpend, userId }
   const saleEvent = await findOwnedSaleEvent(SaleEvent, saleEventId, userId);
 
   // Find latest forecast run
-  const latestRun = await ForecastRun.findOne({ saleEvent: saleEventId }).sort({ runAt: -1 });
+  const latestRun = await ForecastRun.findOne({ saleEvent: saleEventId }).sort({ createdAt: -1 });
   const forecasts = latestRun ? await Forecast.find({ forecastRun: latestRun._id }).lean() : [];
 
   const forecastBySku = new Map();
@@ -239,8 +239,8 @@ async function recordActuals({ saleEventId, actualRecords, actualSpend, userId }
     forecastRun: latestRun
       ? {
           id: latestRun._id.toString(),
-          runAt: latestRun.runAt,
-          algorithmVersion: latestRun.algorithmVersion,
+          runAt: latestRun.createdAt,
+          algorithmVersion: latestRun.methodVersion,
         }
       : null,
     summary,
@@ -254,7 +254,7 @@ async function recordActuals({ saleEventId, actualRecords, actualSpend, userId }
 async function getComparison(saleEventId, userId) {
   const saleEvent = await findOwnedSaleEvent(SaleEvent, saleEventId, userId);
 
-  const latestRun = await ForecastRun.findOne({ saleEvent: saleEventId }).sort({ runAt: -1 });
+  const latestRun = await ForecastRun.findOne({ saleEvent: saleEventId }).sort({ createdAt: -1 });
   const forecasts = latestRun ? await Forecast.find({ forecastRun: latestRun._id }).lean() : [];
 
   const actuals = await Actual.find({ saleEvent: saleEventId }).lean();
@@ -323,8 +323,8 @@ async function getComparison(saleEventId, userId) {
     forecastRun: latestRun
       ? {
           id: latestRun._id.toString(),
-          runAt: latestRun.runAt,
-          algorithmVersion: latestRun.algorithmVersion,
+          runAt: latestRun.createdAt,
+          algorithmVersion: latestRun.methodVersion,
         }
       : null,
     summary,

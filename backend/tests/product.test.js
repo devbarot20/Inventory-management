@@ -25,10 +25,8 @@ describe('Product and Stock Management (E1)', () => {
     });
     token = userRes.body.token;
     // CSV import is a Growth-plan feature.
-    await request(app)
-      .patch('/api/auth/plan')
-      .set('Authorization', `Bearer ${token}`)
-      .send({ plan: 'growth' });
+    const { User } = require('../src/models');
+    await User.findByIdAndUpdate(userRes.body.user.id, { plan: 'growth' });
   });
 
   describe('Product CRUD', () => {

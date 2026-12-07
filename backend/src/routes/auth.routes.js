@@ -6,7 +6,6 @@ const validate = require('../middleware/validate');
 const {
   registerSchema,
   loginSchema,
-  planSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
   verifyEmailSchema,
@@ -54,7 +53,6 @@ router.post(
   authController.changePassword,
 );
 router.get('/usage', authenticate, authController.getUsage);
-router.patch('/plan', authenticate, validate(planSchema), authController.updatePlan);
 router.get('/admin-check', authenticate, authorize('admin'), authController.checkAdmin);
 
 module.exports = router;

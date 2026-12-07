@@ -2,7 +2,7 @@
 
 /**
  * Subscription plans and the limits enforced by the API.
- * No payment is involved yet: a user can switch plan freely via PATCH /api/auth/plan.
+ * Plan upgrades/downgrades are handled through billing/admin flows.
  * `Infinity` means unlimited (serialised as null for API clients).
  */
 const PLANS = Object.freeze({

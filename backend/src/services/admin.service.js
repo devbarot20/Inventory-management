@@ -201,7 +201,7 @@ async function updateUserPlan(targetId, newPlan, requestingAdmin, meta = {}) {
   const adminEmail = requestingAdmin?.email || 'admin@system.local';
 
   if (String(targetId) === String(requestingAdminId)) {
-    throw ApiError.forbidden('Admins cannot change their own plan via this endpoint. Use /api/auth/plan instead');
+    throw ApiError.forbidden('Admins cannot change their own plan via this endpoint.');
   }
   if (!PLAN_IDS.includes(newPlan)) {
     throw ApiError.badRequest(`Invalid plan. Must be one of: ${PLAN_IDS.join(', ')}`);

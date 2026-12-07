@@ -1,59 +1,54 @@
 'use strict';
 
-const User = require('../models/User');
+const { User } = require('../models');
 
-const FIXED_ADMINS = [
-  {
-    name: 'Platform Administrator',
-    email: 'admin@forecastiq.com',
-    password: 'Admin@ForecastIQ2026!',
-    role: 'admin',
-    plan: 'scale',
-    emailVerifiedAt: new Date(),
-  },
-  {
-    name: 'Demo Admin',
-    email: 'admin@shop.com',
-    password: 'password123',
-    role: 'admin',
-    plan: 'scale',
-    emailVerifiedAt: new Date(),
-  },
-];
+const MIN_PASSWORD_LENGTH = 12;
+
+function readBootstrapAdmin() {
+  const name = (process.env.ADMIN_NAME || '').trim();
+  const email = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD || '';
+  const confirm = (process.env.ADMIN_BOOTSTRAP_CONFIRM || '').trim().toLowerCase();
+
+  if (!name && !email && !password && !confirm) return null;
+  if (!name || !email || !password) {
+    throw new Error('ADMIN_NAME, ADMIN_EMAIL, and ADMIN_PASSWORD must all be set for admin bootstrap.');
+  }
+  if (confirm !== email) {
+    throw new Error('ADMIN_BOOTSTRAP_CONFIRM must match ADMIN_EMAIL exactly.');
+  }
+  if (password.length < MIN_PASSWORD_LENGTH || password.length > 128) {
+    throw new Error(`ADMIN_PASSWORD must be between ${MIN_PASSWORD_LENGTH} and 128 characters.`);
+  }
+
+  return { name, email, password };
+}
 
 /**
- * Ensure fixed administrator accounts exist on system startup.
- * Guarantees admin login credentials remain stable and reliable.
+ * Optional, explicit first-admin bootstrap.
+ * No default credentials are created. This only provisions when secure env vars are present.
+ * It never overwrites or reactivates an existing account.
  */
 async function ensureFixedAdmins() {
-  for (const adminData of FIXED_ADMINS) {
-    try {
-      const existing = await User.findOne({ email: adminData.email }).select('+password');
-      if (!existing) {
-        await User.create(adminData);
-        console.log(`[Bootstrap] Ensured fixed admin account: ${adminData.email}`);
-      } else {
-        let changed = false;
-        if (existing.role !== 'admin') {
-          existing.role = 'admin';
-          changed = true;
-        }
-        if (existing.deletedAt) {
-          existing.deletedAt = undefined;
-          changed = true;
-        }
-        if (changed) {
-          await existing.save();
-          console.log(`[Bootstrap] Re-asserted fixed admin role: ${adminData.email}`);
-        }
-      }
-    } catch (err) {
-      console.error(`[Bootstrap] Error ensuring admin ${adminData.email}:`, err.message);
-    }
+  const adminData = readBootstrapAdmin();
+  if (!adminData) return;
+
+  const existing = await User.findOne({ email: adminData.email }).select('_id');
+  if (existing) {
+    console.log(`[Bootstrap] Admin bootstrap skipped; account already exists: ${adminData.email}`);
+    return;
   }
+
+  await User.create({
+    ...adminData,
+    role: 'admin',
+    plan: 'scale',
+    emailVerificationRequired: true,
+    emailVerifiedAt: new Date(),
+  });
+  console.log(`[Bootstrap] Created initial admin account: ${adminData.email}`);
 }
 
 module.exports = {
   ensureFixedAdmins,
-  FIXED_ADMINS,
 };

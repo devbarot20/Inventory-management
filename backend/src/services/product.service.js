@@ -1,10 +1,32 @@
 'use strict';
 
 const mongoose = require('mongoose');
-const { Product, StockSnapshot, SalesHistory } = require('../models');
+const { Product, StockSnapshot, SalesHistory, User } = require('../models');
 const ApiError = require('../errors/ApiError');
 const { toUtcDay } = require('../models/common');
 const { toOwnerId } = require('../utils/ownership');
+const { getPlan } = require('../config/plans');
+
+async function assertProductCapacity(owner, skusToCreateCount) {
+  if (!skusToCreateCount || skusToCreateCount <= 0) return;
+  const user = await User.findById(owner).select('plan').lean();
+  const plan = getPlan(user?.plan);
+  const limit = plan.maxProducts;
+  if (!Number.isFinite(limit)) return;
+  const used = await Product.countDocuments({ createdBy: owner });
+  if (used + skusToCreateCount > limit) {
+    throw ApiError.forbidden(
+      `${plan.name} plan limit reached: ${limit} products. Upgrade your plan to add more.`,
+      { code: 'PLAN_LIMIT', resource: 'products', limit, used },
+    );
+  }
+}
+
+async function assertCanCreateSku(owner, sku) {
+  const existing = await Product.findOne({ sku, createdBy: owner }).select('_id').lean();
+  if (existing) return;
+  await assertProductCapacity(owner, 1);
+}
 
 async function listProducts({ search, category } = {}, userId) {
   const owner = toOwnerId(userId);
@@ -225,6 +247,25 @@ async function generateVariantMatrix(
   const today = new Date();
   today.setUTCHours(0, 0, 0, 0);
 
+  // Pre-check plan capacity for new variants to avoid partial matrix creation.
+  const plannedSkus = [];
+  for (const color of colors) {
+    const cleanColor = color.trim();
+    const colorCode =
+      cleanColor
+        .replace(/[^a-z0-9]/gi, '')
+        .slice(0, 3)
+        .toUpperCase() || 'COL';
+    for (const size of sizes) {
+      const cleanSize = size.trim();
+      const sizeCode = cleanSize.replace(/[^a-z0-9]/gi, '').toUpperCase() || 'STD';
+      plannedSkus.push(`${cleanPrefix}-${colorCode}-${sizeCode}`);
+    }
+  }
+  const uniquePlanned = [...new Set(plannedSkus)];
+  const existingCount = await Product.countDocuments({ createdBy: owner, sku: { $in: uniquePlanned } });
+  await assertProductCapacity(owner, uniquePlanned.length - existingCount);
+
   for (const color of colors) {
     const cleanColor = color.trim();
     const colorCode =
@@ -242,17 +283,19 @@ async function generateVariantMatrix(
       const product = await Product.findOneAndUpdate(
         { sku: variantSku, createdBy: owner },
         {
-          sku: variantSku,
-          name: variantName,
-          category,
-          parentGroup: baseName,
-          size: cleanSize,
-          color: cleanColor,
-          price: price !== undefined ? Number(price) : undefined,
-          costPrice: costPrice !== undefined ? Number(costPrice) : undefined,
-          supplierName: supplierName || undefined,
-          leadTimeDays: leadTimeDays !== undefined ? Number(leadTimeDays) : undefined,
-          createdBy: owner,
+          $set: {
+            name: variantName,
+            category,
+            parentGroup: baseName,
+            size: cleanSize,
+            color: cleanColor,
+            price: price !== undefined ? Number(price) : undefined,
+            costPrice: costPrice !== undefined ? Number(costPrice) : undefined,
+            supplierName: supplierName || undefined,
+            leadTimeDays: leadTimeDays !== undefined ? Number(leadTimeDays) : undefined,
+            createdBy: owner,
+          },
+          $setOnInsert: { sku: variantSku },
         },
         { upsert: true, returnDocument: 'after', runValidators: true },
       );
@@ -293,12 +336,12 @@ async function recordStock({ sku, date, unitsAvailable }, userId) {
   const normalizedSku = sku.toUpperCase();
   const normalizedDate = toUtcDay(date);
 
-  // Upsert product if doesn't exist
-  await Product.updateOne(
-    { sku: normalizedSku, createdBy: owner },
-    { $setOnInsert: { sku: normalizedSku, name: normalizedSku } },
-    { upsert: true },
-  );
+  // Upsert product stub only when it does not exist (respect plan limits).
+  const existingProduct = await Product.findOne({ sku: normalizedSku, createdBy: owner }).select('_id').lean();
+  if (!existingProduct) {
+    await assertProductCapacity(owner, 1);
+    await Product.create({ sku: normalizedSku, name: normalizedSku, createdBy: owner });
+  }
 
   const snapshot = await StockSnapshot.findOneAndUpdate(
     { sku: normalizedSku, date: normalizedDate, createdBy: owner },

@@ -15,7 +15,6 @@ const registerSchema = z.object({
     .string()
     .min(6, 'Password must be at least 6 characters long')
     .max(128, 'Password cannot exceed 128 characters'),
-  adminKey: z.string().trim().optional(),
 });
 
 const loginSchema = z.object({
@@ -23,11 +22,7 @@ const loginSchema = z.object({
   password: z.string().min(1, 'Password is required'),
 });
 
-const planSchema = z.object({
-  plan: z.enum(PLAN_IDS, {
-    errorMap: () => ({ message: `Plan must be one of: ${PLAN_IDS.join(', ')}` }),
-  }),
-});
+/* Plan changes are handled through billing/admin flows, not public self-service. */
 
 const forgotPasswordSchema = z.object({
   email: z.string().trim().email('Invalid email address').toLowerCase(),
@@ -74,7 +69,6 @@ module.exports = {
   changePasswordSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
-  planSchema,
   registerSchema,
   loginSchema,
 };
