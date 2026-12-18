@@ -45,7 +45,17 @@ const contactEnquirySchema = z
     subject: z.string().trim().max(200).optional().default(''),
     message: z.string().trim().min(1).max(5000),
     ...spamFields,
-    startedAt: z.string().regex(/^\d{10,17}$/, 'Invalid form timing value').optional(),
+  })
+  .strict();
+
+const applicationSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    email: z.string().trim().email().max(254),
+    phone: z.string().trim().max(60).optional().default(''),
+    portfolio: z.union([z.literal(''), z.string().trim().url().max(500)]).optional().default(''),
+    message: z.string().trim().max(5000).optional().default(''),
+    ...spamFields,
   })
   .strict();
 
@@ -55,4 +65,5 @@ module.exports = {
   spamFields,
   assertHumanSubmission,
   contactEnquirySchema,
+  applicationSchema,
 };

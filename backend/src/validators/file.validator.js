@@ -18,10 +18,25 @@ const CV_TYPES = Object.freeze({
   },
 });
 
+function safeOriginalName(originalName) {
+  return String(originalName || '').split(/[\\/]/).pop().slice(0, 255);
+}
+
 function normalizeExtension(originalName) {
-  const name = String(originalName || '').split(/[\\/]/).pop();
+  const name = safeOriginalName(originalName);
   const dot = name.lastIndexOf('.');
   return dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
+}
+
+/** Metadata-only check for multer's fileFilter, before bytes are buffered. */
+function validateCvMetadata(file) {
+  if (!file) throw ApiError.badRequest('A CV file is required.');
+  const extension = normalizeExtension(file.originalname);
+  const allowed = CV_TYPES[extension];
+  if (!allowed || String(file.mimetype || '').toLowerCase() !== allowed.mimeType) {
+    throw ApiError.badRequest('Only PDF and DOCX CV files are accepted.');
+  }
+  return { extension, mimeType: allowed.mimeType, originalName: safeOriginalName(file.originalname) };
 }
 
 /**
@@ -41,21 +56,12 @@ function validateCvFile(file) {
     throw ApiError.badRequest('CV files must be 10 MB or smaller.');
   }
 
-  const extension = normalizeExtension(file.originalname);
-  const allowed = CV_TYPES[extension];
-  if (!allowed || String(file.mimetype || '').toLowerCase() !== allowed.mimeType) {
-    throw ApiError.badRequest('Only PDF and DOCX CV files are accepted.');
-  }
-  if (!allowed.hasSignature(file.buffer)) {
+  const metadata = validateCvMetadata(file);
+  if (!CV_TYPES[metadata.extension].hasSignature(file.buffer)) {
     throw ApiError.badRequest('CV file contents do not match the selected file type.');
   }
 
-  return {
-    extension,
-    mimeType: allowed.mimeType,
-    originalName: String(file.originalname || '').split(/[\\/]/).pop().slice(0, 255),
-    size,
-  };
+  return { ...metadata, size };
 }
 
-module.exports = { MAX_CV_SIZE_BYTES, CV_TYPES, normalizeExtension, validateCvFile };
+module.exports = { MAX_CV_SIZE_BYTES, CV_TYPES, safeOriginalName, normalizeExtension, validateCvMetadata, validateCvFile };
