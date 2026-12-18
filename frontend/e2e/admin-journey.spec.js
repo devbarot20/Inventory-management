@@ -650,6 +650,39 @@ test.describe('Admin Panel Journey', () => {
     expect(putCalled).toBe(false);
   });
 
+  test('media library lists public assets only and disables unavailable upload actions', async ({ page }) => {
+    const seenUrls = [];
+    await page.route(/\/api\/auth\/me/, async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: MOCK_ADMIN_USER }) });
+    });
+    await page.route(/\/api\/admin\/cms\/media(\?.*)?$/, async (route) => {
+      seenUrls.push(route.request().url());
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: [
+            { _id: 'm1', key: 'public-logo', originalName: 'logo.png', alt: 'Logo', mimeType: 'image/png', size: 2048, folder: 'site', visibility: 'public', createdAt: '2026-01-01T00:00:00.000Z' },
+            { _id: 'm2', key: 'private-cv', originalName: 'cv.pdf', mimeType: 'application/pdf', size: 9999, folder: 'cv', visibility: 'private', createdAt: '2026-01-01T00:00:00.000Z' },
+          ],
+          total: 2,
+          page: 1,
+          totalPages: 1,
+        }),
+      });
+    });
+    await page.addInitScript(() => window.localStorage.setItem('ifc_auth_token', 'mock_admin_token'));
+
+    await page.goto('/admin/content/media');
+    await expect(page.locator('[data-testid="cms-page-title"]')).toHaveText('Media Library');
+    await expect(page.locator('[data-testid="cms-media-upload-disabled"]')).toBeDisabled();
+    await expect(page.locator('[data-testid="cms-media-note"]')).toBeVisible();
+    await expect(page.locator('[data-testid="cms-media-table"]')).toContainText('logo.png');
+    await expect(page.locator('[data-testid="cms-media-table"]')).not.toContainText('private-cv');
+    await page.fill('[data-testid="cms-media-search"]', 'blog');
+    await expect.poll(() => seenUrls.some((url) => url.includes('folder=blog'))).toBe(true);
+  });
+
   test('admin login page is dedicated sign-in without provision admin tab or create account button', async ({ page }) => {
     await page.goto('/admin/login');
     await expect(page.locator('text=Platform Administration')).toBeVisible();
