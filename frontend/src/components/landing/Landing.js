@@ -358,10 +358,10 @@ export default function Landing({ settings, sections = [], testimonials = [], fa
         <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
           <SectionHead eyebrow="FAQ" title="Questions people ask first" />
           <div className="mt-12 space-y-4">
-            {FAQS.map((f, i) => {
+            {faqItems.map((f, i) => {
               const open = openFaq === i;
               return (
-                <div key={f.q} className="rounded-2xl border border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+                <div key={f.q + i} className="rounded-2xl border border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
                   <button
                     type="button"
                     onClick={() => setOpenFaq(open ? null : i)}
