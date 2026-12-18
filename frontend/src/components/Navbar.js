@@ -79,9 +79,10 @@ export default function Navbar() {
 
   const publicLinks = [
     { href: '/#features', label: 'Features' },
-    { href: '/#how-it-works', label: 'How it works' },
+    { href: '/services', label: 'Services' },
     { href: '/pricing', label: 'Pricing' },
     { href: '/blog', label: 'Blog' },
+    { href: '/careers', label: 'Careers' },
     { href: '/about', label: 'About' },
     { href: '/contact', label: 'Contact' },
   ];
