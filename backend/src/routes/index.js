@@ -15,6 +15,7 @@ const billingRoutes = require('./billing.routes');
 const adminRoutes = require('./admin.routes');
 const cmsRoutes = require('./cms.routes');
 const publicCmsRoutes = require('./publicCms.routes');
+const publicFormRoutes = require('./publicForms.routes');
 
 const router = Router();
 
@@ -30,6 +31,7 @@ router.use('/demo', demoRoutes);
 router.use('/billing', billingRoutes);
 router.use('/admin', adminRoutes);
 router.use('/admin/cms', cmsRoutes);
+router.use('/', publicFormRoutes);
 router.use('/', publicCmsRoutes);
 
 module.exports = router;

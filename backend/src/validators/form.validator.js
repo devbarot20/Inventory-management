@@ -1,5 +1,6 @@
 'use strict';
 
+const { z } = require('zod');
 const ApiError = require('../errors/ApiError');
 
 /** Minimum time a human needs to reasonably complete a public form. */
@@ -12,8 +13,8 @@ const MAX_FILL_MS = 24 * 60 * 60 * 1000;
  * payload in each form validator; this shared helper applies the spam rules.
  */
 const spamFields = {
-  website: '',
-  startedAt: null,
+  website: z.string().trim().max(200).optional().default(''),
+  startedAt: z.string().regex(/^\d{10,17}$/, 'Invalid form timing value').optional(),
 };
 
 function assertHumanSubmission(input = {}, now = Date.now()) {
@@ -37,9 +38,21 @@ function assertHumanSubmission(input = {}, now = Date.now()) {
   }
 }
 
+const contactEnquirySchema = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    email: z.string().trim().email().max(254),
+    subject: z.string().trim().max(200).optional().default(''),
+    message: z.string().trim().min(1).max(5000),
+    ...spamFields,
+    startedAt: z.string().regex(/^\d{10,17}$/, 'Invalid form timing value').optional(),
+  })
+  .strict();
+
 module.exports = {
   MIN_FILL_MS,
   MAX_FILL_MS,
   spamFields,
   assertHumanSubmission,
+  contactEnquirySchema,
 };
