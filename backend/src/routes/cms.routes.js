@@ -17,6 +17,8 @@ router.patch('/enquiries/:id', extras.updateEnquiry);
 router.get('/applications', extras.listApplications);
 router.patch('/applications/:id', extras.updateApplication);
 router.get('/media', extras.listMedia);
+router.post('/documents/:id/access-url', extras.getDocumentAccessUrl);
+router.delete('/documents/:id', extras.deleteDocument);
 router.post('/revalidate', extras.revalidate);
 
 router.get('/:resource', ctrl.list);

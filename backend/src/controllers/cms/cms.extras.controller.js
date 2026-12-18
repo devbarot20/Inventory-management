@@ -4,12 +4,14 @@ const { z } = require('zod');
 const ApiError = require('../../errors/ApiError');
 const { ContactEnquiry, JobApplication, MediaAsset } = require('../../models');
 const { runAuditedMutation } = require('../../services/admin.service');
+const cloudinary = require('../../services/cms/cloudinary.service');
 
 function meta(req) { return { ipAddress: req.ip, userAgent: req.headers['user-agent'] || null }; }
 function safeInt(v, f) { const n = parseInt(v,10); return Number.isFinite(n)&&n>0?n:f; }
 function assertObjectId(id) { if (!mongoose.isValidObjectId(id)) throw ApiError.badRequest('Invalid id'); }
 const enquiryUpdateSchema = z.object({ status: z.enum(['new','read','replied','archived']).optional(), replyNotes: z.string().trim().max(5000).optional() }).strict().refine(v => v.status !== undefined || v.replyNotes !== undefined, { message: 'No valid fields to update' });
 const applicationUpdateSchema = z.object({ status: z.enum(['new','reviewing','rejected','hired']).optional(), replyNotes: z.string().trim().max(5000).optional() }).strict().refine(v => v.status !== undefined || v.replyNotes !== undefined, { message: 'No valid fields to update' });
+const documentAccessSchema = z.object({ expiresIn: z.coerce.number().int().min(30).max(300).optional().default(300) }).strict();
 
 async function list(Model, req, extra={}) {
   const page=Math.max(1,safeInt(req.query.page,1)); const limit=Math.min(100,Math.max(1,safeInt(req.query.limit,20))); const skip=(page-1)*limit;
@@ -39,9 +41,81 @@ exports.updateApplication = async (req,res,next)=>{ try{
   res.json({item:updated});
 } catch(e){ next(e);} };
 
+async function findCvDocument(id) {
+  assertObjectId(id);
+  const media = await MediaAsset.findOne({
+    _id: id,
+    visibility: 'private',
+    storageProvider: 'cloudinary',
+    pendingDeletion: { $ne: true },
+    deletedAt: { $in: [null, undefined] },
+  });
+  if (!media) throw ApiError.notFound('CV document not found');
+
+  // Prevent IDOR against any other private asset: only CVs attached to a live
+  // application are reachable through these endpoints.
+  const application = await JobApplication.findOne({
+    resumeMediaId: media._id,
+    deletedAt: { $in: [null, undefined] },
+  }).select('email job');
+  if (!application) throw ApiError.notFound('CV document not found');
+
+  return { media, application };
+}
+
+// Admin-only action: authorization has already been enforced by cms.routes.js.
+exports.getDocumentAccessUrl = async (req,res,next)=>{ try{
+  const { expiresIn } = documentAccessSchema.parse(req.body || {});
+  const { media, application } = await findCvDocument(req.params.id);
+  const access = await runAuditedMutation({
+    adminId: req.user._id,
+    adminEmail: req.user.email,
+    action: 'CV_VIEW',
+    targetId: media._id,
+    targetEmail: application.email,
+    details: { applicationId: application._id, expiresIn },
+    ...meta(req),
+  }, () => cloudinary.getSignedAccessUrl({
+    storageKey: media.storageKey,
+    mimeType: media.mimeType,
+    expiresIn,
+  }));
+
+  res.set('Cache-Control', 'no-store');
+  res.set('Referrer-Policy', 'no-referrer');
+  res.json({ url: access.url, expiresAt: access.expiresAt });
+} catch(e){ next(e);} };
+
+exports.deleteDocument = async (req,res,next)=>{ try{
+  const { media, application } = await findCvDocument(req.params.id);
+  await runAuditedMutation({
+    adminId: req.user._id,
+    adminEmail: req.user.email,
+    action: 'CV_DELETE',
+    targetId: media._id,
+    targetEmail: application.email,
+    details: { applicationId: application._id },
+    ...meta(req),
+  }, async () => {
+    try {
+      await cloudinary.deleteAsset({ storageKey: media.storageKey });
+    } catch (err) {
+      media.pendingDeletion = true;
+      await media.save();
+      throw err;
+    }
+    media.deletedAt = new Date();
+    media.pendingDeletion = false;
+    await media.save();
+    return { deleted: true };
+  });
+
+  res.json({ ok: true });
+} catch(e){ next(e);} };
+
 exports.listMedia = async (req,res,next)=>{ try{
   const page=Math.max(1,safeInt(req.query.page,1)); const limit=Math.min(100,Math.max(1,safeInt(req.query.limit,20))); const skip=(page-1)*limit;
-  const filter={ visibility: 'public' }; if(req.query.folder) filter.folder=req.query.folder;
+  const filter={ visibility: 'public', deletedAt: { $in:[null,undefined] } }; if(req.query.folder) filter.folder=req.query.folder;
   const [items,total]=await Promise.all([MediaAsset.find(filter).sort({createdAt:-1}).skip(skip).limit(limit), MediaAsset.countDocuments(filter)]);
   res.json({items,total,page,totalPages:Math.ceil(total/limit)});
 } catch(e){ next(e);} };

@@ -23,6 +23,7 @@ const mediaAssetSchema = new mongoose.Schema(
       default: 'not_required',
     },
     pendingDeletion: { type: Boolean, default: false },
+    deletedAt: { type: Date, default: null },
     uploadedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   baseSchemaOptions,
