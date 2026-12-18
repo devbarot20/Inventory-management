@@ -1,58 +1,86 @@
-'use client';
-
-import { useState } from 'react';
+import Link from 'next/link';
 import PageHero from '@/components/PageHero';
+import { publicCmsFetch, formatCmsDate } from '@/lib/publicCms';
+import { PublicEmptyState, PublicErrorState } from '@/components/public/PublicPrimitives';
 
-const POSTS = [
-  {
-    tag: 'Forecasting', color: 'bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300', title: 'Why last month’s average fails on sale day', read: '4 min read',
-    summary: 'Average sales hide the spike a discount creates.',
-    body: ['A normal-week average treats every day the same. A flash sale does not: demand is packed into a few hours and is often several times the usual rate.', 'The fix is to start from each product’s recent sales speed and then adjust for the discount you plan to run. That gives you a demand estimate for the campaign itself.'],
-  },
-  {
-    tag: 'Inventory', color: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300', title: 'How to read stockout risk', read: '3 min read',
-    summary: 'High, Moderate and Low risk explained.',
-    body: ['Risk compares the stock you can sell with the demand you expect during the supplier lead time. If expected demand is higher than stock, the product is High risk.', 'Start with High-risk items, check the recommended reorder quantity, and place those orders first.'],
-  },
-  {
-    tag: 'Planning', color: 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300', title: 'Three scenarios beat one number', read: '5 min read',
-    summary: 'Conservative, Baseline and Optimistic demand.',
-    body: ['One forecast hides uncertainty. Three scenarios show the range: a soft response, the most likely result, and a viral hit.', 'Order for Baseline, then decide how much of the gap to Optimistic you want to cover with safety stock.'],
-  },
-  {
-    tag: 'Accuracy', color: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300', title: 'What MAPE tells you', read: '3 min read',
-    summary: 'Measuring how wrong the forecast was.',
-    body: ['MAPE is the average percentage difference between forecast and actual sales. A lower number means a more reliable forecast.', 'Record actual sales after each campaign and watch MAPE per product. Products with high error need more safety stock.'],
-  },
-];
+export const metadata = {
+  title: 'Blog | ForecastIQ',
+  description: 'Practical guides on flash-sale planning, demand forecasting and stock decisions.',
+};
 
-export default function BlogPage() {
-  const [open, setOpen] = useState(null);
+export default async function BlogPage({ searchParams }) {
+  const params = await searchParams;
+  const category = typeof params?.category === 'string' ? params.category : '';
+  const search = typeof params?.search === 'string' ? params.search : '';
+  const page = typeof params?.page === 'string' ? params.page : '1';
+
+  const [postsRes, catsRes] = await Promise.all([
+    publicCmsFetch('/articles', { tags: ['cms:blog', 'cms:articles'], revalidate: 300, query: { category, search, page, limit: 12 } }),
+    publicCmsFetch('/blog/categories', { tags: ['cms:blog', 'cms:blog:categories'], revalidate: 300 }),
+  ]);
+
+  const items = postsRes.data?.items || [];
+  const categories = catsRes.data?.items || [];
+  const error = postsRes.error || catsRes.error;
+  const totalPages = postsRes.data?.totalPages || 0;
+  const currentPage = postsRes.data?.page || 1;
+
   return (
-    <>
-      <PageHero eyebrow="Blog" title="Guides for flash-sale planning" text="Short, practical reads on demand forecasting and inventory." />
-      <section className="mx-auto max-w-5xl px-4 py-16 sm:px-6">
-        <div className="grid gap-8 md:grid-cols-2">
-          {POSTS.map((p, i) => (
-            <article key={p.title} className="flex flex-col rounded-3xl border border-slate-200 bg-white p-8 transition duration-300 hover:-translate-y-2 hover:shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
-              <div className="flex items-center gap-3">
-                <span className={`rounded-full px-3 py-1 text-sm font-bold ${p.color}`}>{p.tag}</span>
-                <span className="text-sm text-slate-500 dark:text-zinc-500">{p.read}</span>
-              </div>
-              <h2 className="mt-5 text-2xl font-bold leading-snug text-slate-900 dark:text-zinc-50">{p.title}</h2>
-              <p className="mt-3 text-lg text-slate-600 dark:text-zinc-400">{p.summary}</p>
-              {open === i && (
-                <div className="mt-4 space-y-3 text-lg leading-relaxed text-slate-700 dark:text-zinc-300">
-                  {p.body.map((b) => <p key={b}>{b}</p>)}
+    <main>
+      <PageHero
+        eyebrow="Blog"
+        title={<>Practical guides for <span className="text-indigo-600 dark:text-indigo-400">smarter planning</span></>}
+        description="Short, useful reads on forecasting demand, avoiding stockouts and running better flash sales."
+      />
+
+      <section className="bg-slate-50 py-20 dark:bg-zinc-950">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <form className="mb-8 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:flex-row sm:items-end">
+            <label className="block flex-1 text-sm">
+              <span className="mb-1 block font-medium text-slate-700 dark:text-zinc-300">Search</span>
+              <input name="search" defaultValue={search} placeholder="Search articles" className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100" />
+            </label>
+            <label className="block text-sm sm:w-56">
+              <span className="mb-1 block font-medium text-slate-700 dark:text-zinc-300">Category</span>
+              <select name="category" defaultValue={category} className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100">
+                <option value="">All categories</option>
+                {categories.map((c) => <option key={c.id || c.slug} value={c.slug}>{c.name}</option>)}
+              </select>
+            </label>
+            <button type="submit" className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">Filter</button>
+          </form>
+
+          {error ? <PublicErrorState message={error} /> : null}
+          {!error && items.length === 0 ? <PublicEmptyState title="No articles published yet" message="Published blog posts will appear here." /> : null}
+
+          <div className="grid gap-6 md:grid-cols-2">
+            {items.map((post) => (
+              <article key={post.id || post.slug} className="rounded-3xl border border-slate-200 bg-white p-7 transition hover:-translate-y-0.5 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900">
+                <div className="flex flex-wrap items-center gap-3 text-xs font-semibold uppercase tracking-[0.18em] text-indigo-600 dark:text-indigo-400">
+                  <span>{post.category?.name || 'Insight'}</span>
+                  {post.publishedAt ? <span className="text-slate-400 dark:text-zinc-500">{formatCmsDate(post.publishedAt)}</span> : null}
                 </div>
-              )}
-              <button type="button" onClick={() => setOpen(open === i ? null : i)} className="mt-6 w-fit text-lg font-bold text-indigo-600 hover:underline dark:text-indigo-400">
-                {open === i ? 'Show less' : 'Read more →'}
-              </button>
-            </article>
-          ))}
+                <h2 className="mt-4 text-2xl font-bold tracking-tight text-slate-900 dark:text-zinc-50">
+                  <Link href={`/blog/${post.slug}`} className="hover:text-indigo-600 dark:hover:text-indigo-400">{post.title}</Link>
+                </h2>
+                <p className="mt-3 text-base leading-relaxed text-slate-600 dark:text-zinc-400">{post.excerpt || ''}</p>
+                <div className="mt-5 flex items-center justify-between gap-4 text-sm">
+                  <span className="text-slate-500 dark:text-zinc-400">{post.authorLabel || 'ForecastIQ'}</span>
+                  <Link href={`/blog/${post.slug}`} className="font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400">Read article →</Link>
+                </div>
+              </article>
+            ))}
+          </div>
+
+          {totalPages > 1 ? (
+            <nav className="mt-10 flex items-center justify-center gap-3" aria-label="Pagination">
+              <Link href={`/blog?${new URLSearchParams({ ...(category ? { category } : {}), ...(search ? { search } : {}), page: String(Math.max(1, currentPage - 1)) }).toString()}`} className={`rounded-xl border px-4 py-2 text-sm font-medium ${currentPage <= 1 ? 'pointer-events-none border-slate-200 text-slate-400 dark:border-zinc-800 dark:text-zinc-600' : 'border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800'}`}>Previous</Link>
+              <span className="text-sm text-slate-600 dark:text-zinc-400">Page {currentPage} of {totalPages}</span>
+              <Link href={`/blog?${new URLSearchParams({ ...(category ? { category } : {}), ...(search ? { search } : {}), page: String(Math.min(totalPages, currentPage + 1)) }).toString()}`} className={`rounded-xl border px-4 py-2 text-sm font-medium ${currentPage >= totalPages ? 'pointer-events-none border-slate-200 text-slate-400 dark:border-zinc-800 dark:text-zinc-600' : 'border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800'}`}>Next</Link>
+            </nav>
+          ) : null}
         </div>
       </section>
-    </>
+    </main>
   );
 }
