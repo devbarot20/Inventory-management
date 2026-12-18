@@ -28,6 +28,6 @@ test.describe('E2E Smoke Tests', () => {
     await page.context().clearCookies();
     await page.goto('/dashboard');
     await expect(page).toHaveURL(/\/?(\?.*)?$/);
-    await expect(page.locator('text=Never run out of stock during a').first()).toBeVisible();
+    await expect(page.locator('text=Sign in to open Executive Dashboard').first()).toBeVisible();
   });
 });
