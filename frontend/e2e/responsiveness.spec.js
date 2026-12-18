@@ -29,20 +29,15 @@ const VIEWPORTS = [
 
 test.describe('Responsive Cross-Device Layout Verification', () => {
   for (const vp of VIEWPORTS) {
-    test(`renders public landing and pricing cleanly on ${vp.name}`, async ({ page }) => {
+    test(`renders public pages cleanly on ${vp.name}`, async ({ page }) => {
       await page.setViewportSize({ width: vp.width, height: vp.height });
-      await page.goto('/');
-
-      const landingOverflow = await page.evaluate(
-        () => document.documentElement.scrollWidth > window.innerWidth,
-      );
-      expect(landingOverflow).toBe(false);
-
-      await page.goto('/pricing');
-      const pricingOverflow = await page.evaluate(
-        () => document.documentElement.scrollWidth > window.innerWidth,
-      );
-      expect(pricingOverflow).toBe(false);
+      for (const route of ['/', '/pricing', '/services', '/about', '/contact', '/faq']) {
+        await page.goto(route);
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth > window.innerWidth + 1,
+        );
+        expect(overflow, `horizontal overflow on ${route} @ ${vp.name}`).toBe(false);
+      }
     });
 
     test(`renders admin overview and portal cleanly on ${vp.name}`, async ({ page }) => {
