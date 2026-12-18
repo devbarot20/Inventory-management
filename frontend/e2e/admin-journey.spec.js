@@ -372,6 +372,91 @@ test.describe('Admin Panel Journey', () => {
     await expect(page.locator('[data-testid="cms-nav-link"][href="/admin/content/applications"]')).toBeVisible();
   });
 
+  test('resource list renders status and supports publish, unpublish and delete with confirmation', async ({ page }) => {
+    const draft = { _id: '507f1f77bcf86cd799439011', name: 'Draft Service', slug: 'draft-service', status: 'draft' };
+    const live = { _id: '507f1f77bcf86cd799439012', name: 'Live Service', slug: 'live-service', status: 'published', publishedAt: '2026-01-01T00:00:00.000Z' };
+    const calls = [];
+
+    await page.route(/\/api\/auth\/me/, async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: MOCK_ADMIN_USER }) });
+    });
+    await page.route(/\/api\/admin\/cms\/services(\?.*)?$/, async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [draft, live], total: 2, page: 1, totalPages: 1 }) });
+        return;
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true }) });
+    });
+    await page.route(/\/api\/admin\/cms\/services\/[^/]+\/(publish|unpublish)/, async (route) => {
+      calls.push({ action: route.request().url().split('/').pop(), method: route.request().method() });
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ item: { ...draft, status: 'published' } }) });
+    });
+    await page.route(/\/api\/admin\/cms\/services\/507f1f77bcf86cd799439011$/, async (route) => {
+      if (route.request().method() === 'DELETE') {
+        calls.push({ action: 'delete', method: 'DELETE' });
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true }) });
+        return;
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ item: draft }) });
+    });
+    await page.addInitScript(() => window.localStorage.setItem('ifc_auth_token', 'mock_admin_token'));
+
+    await page.goto('/admin/content/services');
+    await expect(page.locator('[data-testid="cms-page-title"]')).toHaveText('Services');
+    await expect(page.locator('[data-testid="cms-row"]')).toHaveCount(2);
+    await expect(page.locator('[data-testid="cms-status"]').first()).toHaveText('draft');
+
+    await page.locator('[data-testid="cms-row"]').filter({ hasText: 'Draft Service' }).getByTestId('cms-action-publish').click();
+    await expect.poll(() => calls.some((c) => c.action === 'publish')).toBe(true);
+
+    await page.locator('[data-testid="cms-row"]').filter({ hasText: 'Live Service' }).getByTestId('cms-action-unpublish').click();
+    await expect.poll(() => calls.some((c) => c.action === 'unpublish')).toBe(true);
+
+    await page.locator('[data-testid="cms-row"]').filter({ hasText: 'Draft Service' }).getByTestId('cms-action-delete').click();
+    await expect(page.locator('[data-testid="cms-confirm"]')).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    expect(calls.some((c) => c.action === 'delete')).toBe(false);
+    await page.locator('[data-testid="cms-row"]').filter({ hasText: 'Draft Service' }).getByTestId('cms-action-delete').click();
+    await page.click('[data-testid="cms-confirm-accept"]');
+    await expect.poll(() => calls.some((c) => c.action === 'delete')).toBe(true);
+  });
+
+  test('resource list search and status filter are sent to the admin API', async ({ page }) => {
+    const seenUrls = [];
+    await page.route(/\/api\/auth\/me/, async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: MOCK_ADMIN_USER }) });
+    });
+    await page.route(/\/api\/admin\/cms\/articles(\?.*)?$/, async (route) => {
+      seenUrls.push(route.request().url());
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], total: 0, page: 1, totalPages: 1 }) });
+    });
+    await page.addInitScript(() => window.localStorage.setItem('ifc_auth_token', 'mock_admin_token'));
+
+    await page.goto('/admin/content/articles');
+    await expect(page.locator('[data-testid="cms-empty"]')).toBeVisible();
+    await page.fill('[data-testid="cms-search"]', 'hello');
+    await page.selectOption('[data-testid="cms-status-filter"]', 'draft');
+    await expect.poll(() => seenUrls.some((url) => url.includes('search=hello') && url.includes('status=draft'))).toBe(true);
+  });
+
+  test('content values render as text and never as raw HTML', async ({ page }) => {
+    await page.route(/\/api\/auth\/me/, async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: MOCK_ADMIN_USER }) });
+    });
+    await page.route(/\/api\/admin\/cms\/services(\?.*)?$/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: [{ _id: '507f1f77bcf86cd799439013', name: '<img src=x onerror=alert(1)>', slug: 'xss-test', status: 'draft' }], total: 1, page: 1, totalPages: 1 }),
+      });
+    });
+    await page.addInitScript(() => window.localStorage.setItem('ifc_auth_token', 'mock_admin_token'));
+
+    await page.goto('/admin/content/services');
+    await expect(page.locator('[data-testid="cms-row"]')).toContainText('<img src=x onerror=alert(1)>');
+    await expect(page.locator('[data-testid="cms-row"] img')).toHaveCount(0);
+  });
+
   test('admin login page is dedicated sign-in without provision admin tab or create account button', async ({ page }) => {
     await page.goto('/admin/login');
     await expect(page.locator('text=Platform Administration')).toBeVisible();
