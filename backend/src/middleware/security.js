@@ -70,9 +70,36 @@ const adminRateLimiter = rateLimit({
   },
 });
 
+/**
+ * Dedicated limiter for unauthenticated public forms (contact and careers).
+ * Kept separate from the general limiter so abusive form traffic cannot be
+ * hidden by the higher general API ceiling. D-3 remains a Phase 09 fix.
+ */
+function createFormRateLimiter({ windowMs = 15 * 60 * 1000, limit = 10 } = {}) {
+  return rateLimit({
+    windowMs,
+    limit,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    handler: (req, res, next) => {
+      next(
+        ApiError.tooManyRequests(
+          'Too many form submissions from this IP, please try again later.',
+        ),
+      );
+    },
+  });
+}
+
+const formRateLimiter = createFormRateLimiter({
+  limit: env.isTest ? 10000 : 10,
+});
+
 module.exports = {
   securityHeaders,
   apiRateLimiter,
   authRateLimiter,
   adminRateLimiter,
+  createFormRateLimiter,
+  formRateLimiter,
 };
