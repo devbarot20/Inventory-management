@@ -28,4 +28,5 @@ module.exports = {
   Faq,
   LegalDocument: require('./LegalDocument'),
   MediaAsset: require('./MediaAsset'),
+  PublicFormEvent: require('./PublicFormEvent'),
 };
