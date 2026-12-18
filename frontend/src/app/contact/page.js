@@ -32,7 +32,7 @@ export default async function ContactPage() {
           <div className="lg:col-span-2">
             <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-zinc-50">Get in touch</h2>
             <p className="mt-3 text-base leading-relaxed text-slate-600 dark:text-zinc-400">
-              {contact.intro || 'Use the form and your email app will open with your message ready to send.'}
+              {contact.intro || 'Use the form to send your message directly to our team.'}
             </p>
 
             <div className="mt-8 space-y-5">
@@ -76,7 +76,7 @@ export default async function ContactPage() {
 
           <div className="lg:col-span-3">
             {settingsRes.error ? <div className="mb-4"><PublicErrorState message={settingsRes.error} /></div> : null}
-            <ContactClient contactBlock={contact} />
+            <ContactClient />
           </div>
         </div>
       </section>

@@ -87,4 +87,35 @@ export async function apiFetch(path, options = {}) {
   return body;
 }
 
+/**
+ * Fetch wrapper for public, unauthenticated form endpoints. It deliberately
+ * does not attach a session token or read browser auth state.
+ */
+export async function publicApiFetch(path, options = {}) {
+  const normalizedPath = path.startsWith('/api/')
+    ? path.slice(4)
+    : path.startsWith('/')
+    ? path
+    : `/${path}`;
+
+  const headers = { Accept: 'application/json', ...(options.headers || {}) };
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
+  if (!isFormData && options.body && !headers['Content-Type']) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  const res = await fetch(`${API_URL}${normalizedPath}`, { ...options, headers });
+  const body = await res.json().catch(() => null);
+
+  if (!res.ok) {
+    const message = body?.error?.message || `Request failed with status ${res.status}`;
+    const err = new Error(message);
+    err.status = res.status;
+    err.details = body?.error?.details || null;
+    throw err;
+  }
+
+  return body;
+}
+
 export { API_URL };
