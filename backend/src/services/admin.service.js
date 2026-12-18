@@ -57,10 +57,16 @@ async function runAuditedMutation(event, mutation) {
   }
 
   try {
-    await AuditLog.updateOne({ _id: audit._id, status: 'pending' }, { $set: { status: 'succeeded' } });
+    const finalized = await AuditLog.updateOne(
+      { _id: audit._id, status: 'pending' },
+      { $set: { status: 'succeeded' } },
+    );
+    if (!finalized || finalized.modifiedCount !== 1) {
+      throw new Error('Audit finalization did not update a pending record');
+    }
   } catch (err) {
-    // The durable intent remains visible as pending if outcome finalization fails.
     console.error('Failed to finalize admin audit entry:', err.message);
+    throw new ApiError(503, 'Action completed but audit finalization failed; please verify audit log before retrying');
   }
 
   return result;
@@ -535,4 +541,6 @@ module.exports = {
   verifyUserEmail,
   triggerUserPasswordReset,
   listPlatformCampaigns,
+  runAuditedMutation,
+  beginAuditEvent,
 };
