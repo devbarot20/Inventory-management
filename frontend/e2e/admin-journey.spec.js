@@ -457,6 +457,117 @@ test.describe('Admin Panel Journey', () => {
     await expect(page.locator('[data-testid="cms-row"] img')).toHaveCount(0);
   });
 
+  test('editor creates a draft with a generated slug and redirects to its detail page', async ({ page }) => {
+    let createdBody = null;
+    const newId = '507f1f77bcf86cd799439021';
+    await page.route(/\/api\/auth\/me/, async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: MOCK_ADMIN_USER }) });
+    });
+    await page.route(/\/api\/admin\/cms\/services(\?.*)?$/, async (route) => {
+      if (route.request().method() === 'POST') {
+        createdBody = route.request().postDataJSON();
+        await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ item: { _id: newId, ...createdBody, status: 'draft' } }) });
+        return;
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], total: 0, page: 1, totalPages: 1 }) });
+    });
+    await page.route(new RegExp(`/api/admin/cms/services/${newId}$`), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ item: { _id: newId, name: 'Forecast Setup', slug: 'forecast-setup', status: 'draft' } }) });
+    });
+    await page.addInitScript(() => window.localStorage.setItem('ifc_auth_token', 'mock_admin_token'));
+
+    await page.goto('/admin/content/services/new');
+    await expect(page.locator('[data-testid="cms-page-title"]')).toHaveText('New service');
+    await page.fill('[data-testid="cms-field-name"]', 'Forecast Setup');
+    await page.click('[data-testid="cms-slug-generate"]');
+    await expect(page.locator('[data-testid="cms-slug-input"]')).toHaveValue('forecast-setup');
+    await page.click('[data-testid="cms-editor-save"]');
+
+    await expect(page).toHaveURL(new RegExp(`/admin/content/services/${newId}$`));
+    await expect.poll(() => createdBody).toEqual({ name: 'Forecast Setup', slug: 'forecast-setup' });
+    await expect(page.locator('[data-testid="cms-status"]')).toHaveText('draft');
+  });
+
+  test('editor saves updates and publish uses the admin API', async ({ page }) => {
+    const id = '507f1f77bcf86cd799439022';
+    let updatedBody = null;
+    let published = false;
+    await page.route(/\/api\/auth\/me/, async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: MOCK_ADMIN_USER }) });
+    });
+    await page.route(new RegExp(`/api/admin/cms/services/${id}$`), async (route) => {
+      if (route.request().method() === 'PUT') {
+        updatedBody = route.request().postDataJSON();
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ item: { _id: id, name: updatedBody.name, slug: 'setup', status: 'draft' } }) });
+        return;
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ item: { _id: id, name: 'Original', slug: 'setup', status: 'draft' } }) });
+    });
+    await page.route(new RegExp(`/api/admin/cms/services/${id}/publish`), async (route) => {
+      published = true;
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ item: { _id: id, name: 'Renamed', slug: 'setup', status: 'published' } }) });
+    });
+    await page.addInitScript(() => window.localStorage.setItem('ifc_auth_token', 'mock_admin_token'));
+
+    await page.goto(`/admin/content/services/${id}`);
+    await expect(page.locator('[data-testid="cms-page-title"]')).toHaveText('Edit service');
+    await page.fill('[data-testid="cms-field-name"]', 'Renamed');
+    await page.click('[data-testid="cms-editor-save"]');
+    await expect.poll(() => updatedBody).toEqual({ name: 'Renamed' });
+    await page.click('[data-testid="cms-publish"]');
+    await expect.poll(() => published).toBe(true);
+    await expect(page.locator('[data-testid="cms-status"]')).toHaveText('published');
+  });
+
+  test('legal editor requires recorded approval before publish is offered', async ({ page }) => {
+    const id = '507f1f77bcf86cd799439023';
+    let approvalBody = null;
+    let published = false;
+    await page.route(/\/api\/auth\/me/, async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: MOCK_ADMIN_USER }) });
+    });
+    await page.route(new RegExp(`/api/admin/cms/legal/${id}$`), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ item: { _id: id, type: 'privacy', version: 'v1', title: 'Privacy', body: 'Terms', status: 'draft' } }) });
+    });
+    await page.route(new RegExp(`/api/admin/cms/legal/${id}/approve`), async (route) => {
+      approvalBody = route.request().postDataJSON();
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ item: { _id: id, type: 'privacy', version: 'v1', title: 'Privacy', body: 'Terms', status: 'in_review', approval: { approvedBy: 'usr_admin_999', approvedAt: '2026-12-18T00:00:00.000Z', approvalType: approvalBody.approvalType } } }) });
+    });
+    await page.route(new RegExp(`/api/admin/cms/legal/${id}/publish`), async (route) => {
+      published = true;
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ item: { _id: id, status: 'published' } }) });
+    });
+    await page.addInitScript(() => window.localStorage.setItem('ifc_auth_token', 'mock_admin_token'));
+
+    await page.goto(`/admin/content/legal/${id}`);
+    await expect(page.locator('[data-testid="cms-approve"]')).toBeVisible();
+    await page.selectOption('[data-testid="cms-approval-type"]', 'single_admin_owner_recorded');
+    await page.fill('[data-testid="cms-approval-note"]', 'Owner approved 2026-12-18');
+    await page.click('[data-testid="cms-approve"]');
+    await expect.poll(() => approvalBody).toEqual({ approvalType: 'single_admin_owner_recorded', note: 'Owner approved 2026-12-18' });
+    await expect(page.locator('[data-testid="cms-approve"]')).toHaveCount(0);
+    await page.click('[data-testid="cms-publish"]');
+    await expect.poll(() => published).toBe(true);
+  });
+
+  test('editor blocks invalid required fields before any API call', async ({ page }) => {
+    let posted = false;
+    await page.route(/\/api\/auth\/me/, async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: MOCK_ADMIN_USER }) });
+    });
+    await page.route(/\/api\/admin\/cms\/articles(\?.*)?$/, async (route) => {
+      if (route.request().method() === 'POST') posted = true;
+      await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ item: { _id: 'x' } }) });
+    });
+    await page.addInitScript(() => window.localStorage.setItem('ifc_auth_token', 'mock_admin_token'));
+
+    await page.goto('/admin/content/articles/new');
+    await page.click('[data-testid="cms-editor-save"]');
+    await expect(page.locator('[data-testid="cms-editor"]')).toContainText('Title is required.');
+    await expect(page.locator('[data-testid="cms-editor"]')).toContainText('Slug is required.');
+    expect(posted).toBe(false);
+  });
+
   test('admin login page is dedicated sign-in without provision admin tab or create account button', async ({ page }) => {
     await page.goto('/admin/login');
     await expect(page.locator('text=Platform Administration')).toBeVisible();

@@ -62,7 +62,7 @@ export default function ContentEditor({ resource, item, onSaved, onCancel }) {
   async function handleSubmit(event) {
     event.preventDefault();
     setSubmitError(null);
-    const payload = buildPayload(resource, state, fields);
+    const payload = buildPayload(resource, state, fields, { editing });
     const found = validateCmsPayload(resource, payload, fields, { editing });
     setErrors(found);
     if (Object.keys(found).length) return;

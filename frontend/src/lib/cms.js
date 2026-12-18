@@ -254,10 +254,11 @@ export function displayValue(item, name) {
 }
 
 /** Convert editor state into a backend-valid payload. */
-export function buildPayload(resource, state, fields) {
+export function buildPayload(resource, state, fields, { editing = false } = {}) {
   const payload = {};
   for (const field of fields) {
     if (!(field.name in state)) continue;
+    if (field.createOnly && editing) continue;
     let value = state[field.name];
     if (value === '' || value === null || value === undefined) continue;
     if (field.type === 'number' || field.type === 'seo' || field.type === 'json') {
@@ -272,6 +273,7 @@ export function buildPayload(resource, state, fields) {
     }
     if (field.type === 'tags') value = value.split(',').map((s) => s.trim()).filter(Boolean);
     if (field.type === 'lines') value = value.split('\n').map((s) => s.trim()).filter(Boolean);
+    if ((field.type === 'seo' || field.type === 'json') && value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 0) continue;
     payload[field.name] = value;
   }
   return payload;
