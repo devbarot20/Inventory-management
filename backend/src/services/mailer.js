@@ -3,6 +3,13 @@
 const env = require('../config/env');
 
 /**
+ * Authorised notification recipient. This is a recipient only: it is not
+ * assumed to be a verified Resend sender. The sender remains env.mailFrom.
+ * No environment variable is added for this value.
+ */
+const NOTIFICATION_RECIPIENT = 'forecastiq.team@gmail.com';
+
+/**
  * Sends a transactional email through Resend when RESEND_API_KEY is set.
  * Otherwise the message is printed to the server log so development works without email setup.
  */
@@ -26,6 +33,29 @@ async function sendMail({ to, subject, text }) {
     throw new Error(`Email provider responded with status ${res.status}`);
   }
   return { delivered: true };
+}
+
+/**
+ * Notification wrapper for CMS form submissions. Delivery is best-effort:
+ * callers persist first and never roll back a record when this fails.
+ * Unlike sendMail(), a missing key produces no PII-bearing dev console log.
+ */
+async function sendNotification({ subject, text }) {
+  if (!env.resendApiKey) {
+    return { configured: false, ok: false };
+  }
+
+  try {
+    const result = await sendMail({ to: NOTIFICATION_RECIPIENT, subject, text });
+    return { configured: true, ok: Boolean(result.delivered) };
+  } catch (err) {
+    // Never log the payload, provider error text, API key or any signed URL:
+    // provider messages can echo credentials. Log a fixed marker only.
+    if (!env.isTest) {
+      console.error('[notification] delivery failed (details withheld)');
+    }
+    return { configured: true, ok: false };
+  }
 }
 
 async function sendPasswordReset(to, name, resetUrl) {
@@ -66,4 +96,11 @@ async function sendStockoutAlert(to, name, saleName, highRiskItems) {
   });
 }
 
-module.exports = { sendMail, sendPasswordReset, sendVerification, sendStockoutAlert };
+module.exports = {
+  NOTIFICATION_RECIPIENT,
+  sendMail,
+  sendNotification,
+  sendPasswordReset,
+  sendVerification,
+  sendStockoutAlert,
+};
