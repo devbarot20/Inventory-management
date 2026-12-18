@@ -1,26 +1,44 @@
 import PageHero from '@/components/PageHero';
+import { publicCmsFetch, formatCmsDate } from '@/lib/publicCms';
+import { PublicErrorState, PublicEmptyState } from '@/components/public/PublicPrimitives';
 
-export const metadata = { title: 'Terms of Service | ForecastIQ' };
+export async function generateMetadata() {
+  const { data } = await publicCmsFetch('/legal/terms', { tags: ['cms:legal', 'cms:legal:terms'], revalidate: 300 });
+  const item = data?.item;
+  return {
+    title: item ? `${item.title} | ForecastIQ` : 'Terms of Service | ForecastIQ',
+    description: item?.summary || 'The terms for using ForecastIQ.',
+    alternates: { canonical: '/terms' },
+  };
+}
 
-const SECTIONS = [
-  ['Using the service', 'You need an account to use the dashboard. Keep your login details private and use the service lawfully.'],
-  ['Forecasts are estimates', 'Forecasts are statistical estimates based on the data you provide. They can be wrong, so use them as decision support and not as a guarantee.'],
-  ['Your data', 'You own the data you add. You are responsible for having the right to upload it.'],
-  ['Changes', 'The service may change over time. We may update these terms and will keep the latest version on this page.'],
-];
+export default async function TermsPage() {
+  const { data, error, notFound } = await publicCmsFetch('/legal/terms', { tags: ['cms:legal', 'cms:legal:terms'], revalidate: 300 });
+  const item = data?.item;
 
-export default function TermsPage() {
   return (
-    <>
-      <PageHero eyebrow="Legal" title="Terms of Service" text="The simple rules for using ForecastIQ." />
-      <section className="mx-auto max-w-3xl space-y-10 px-4 py-16 sm:px-6">
-        {SECTIONS.map(([t, x]) => (
-          <div key={t}>
-            <h2 className="text-2xl font-bold text-slate-900 dark:text-zinc-50">{t}</h2>
-            <p className="mt-3 text-lg leading-relaxed text-slate-600 dark:text-zinc-400">{x}</p>
-          </div>
-        ))}
+    <main>
+      <PageHero
+        eyebrow="Terms of Service"
+        title={<>The rules for using <span className="text-indigo-600 dark:text-indigo-400">ForecastIQ</span></>}
+        description={item?.summary || 'These terms explain what you can expect from ForecastIQ and what we expect from you.'}
+      />
+      <section className="bg-slate-50 py-20 dark:bg-zinc-950">
+        <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+          {error ? <PublicErrorState message={error} /> : null}
+          {!error && (notFound || !item) ? <PublicEmptyState title="Terms of service not published yet" message="The published terms of service will appear here." /> : null}
+          {item ? (
+            <article className="rounded-3xl border border-slate-200 bg-white p-8 dark:border-zinc-800 dark:bg-zinc-900">
+              <div className="flex flex-wrap gap-4 text-sm text-slate-500 dark:text-zinc-400">
+                {item.version ? <span>Version: {item.version}</span> : null}
+                {item.effectiveAt ? <span>Effective: {formatCmsDate(item.effectiveAt)}</span> : null}
+                {item.publishedAt ? <span>Published: {formatCmsDate(item.publishedAt)}</span> : null}
+              </div>
+              <div className="mt-6 whitespace-pre-line text-base leading-8 text-slate-700 dark:text-zinc-300">{item.body}</div>
+            </article>
+          ) : null}
+        </div>
       </section>
-    </>
+    </main>
   );
 }
