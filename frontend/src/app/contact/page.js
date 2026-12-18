@@ -1,12 +1,11 @@
-import { connection } from 'next/server';
 import PageHero from '@/components/PageHero';
 import ContactClient from '@/components/public/ContactClient';
 import { getPublicSiteSettings } from '@/lib/publicCms';
 import { PublicErrorState } from '@/components/public/PublicPrimitives';
 import { publicCmsFetch } from '@/lib/publicCms';
 
+
 export async function generateMetadata() {
-  await connection();
   const settings = await getPublicSiteSettings().catch(() => null);
   return {
     title: 'Contact us | ForecastIQ',
@@ -16,7 +15,6 @@ export async function generateMetadata() {
 }
 
 export default async function ContactPage() {
-  await connection();
   const settingsRes = await publicCmsFetch('/site/settings', { tags: ['cms:settings'], revalidate: 300 });
   const settings = settingsRes.data?.item || null;
   const contact = settings?.contactBlock || { heading: 'Contact ForecastIQ', intro: 'Questions, feedback or a bug to report? Send us a message.', email: 'hello@forecastiq.app', phone: '', address: '' };

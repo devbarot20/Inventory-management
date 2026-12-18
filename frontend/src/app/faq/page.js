@@ -1,7 +1,7 @@
-import { connection } from 'next/server';
 import PageHero from '@/components/PageHero';
 import { publicCmsFetch } from '@/lib/publicCms';
 import { PublicEmptyState, PublicErrorState } from '@/components/public/PublicPrimitives';
+
 
 export const metadata = {
   title: 'FAQ | ForecastIQ',
@@ -9,7 +9,6 @@ export const metadata = {
 };
 
 export default async function FaqPage() {
-  await connection();
   const { data, error } = await publicCmsFetch('/faqs', { tags: ['cms:faqs'], revalidate: 300 });
   const groups = data?.groups || [];
   const hasItems = groups.some((g) => Array.isArray(g.items) && g.items.length > 0);

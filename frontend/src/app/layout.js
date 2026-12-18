@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
 import Navbar from '@/components/Navbar';
@@ -32,8 +33,10 @@ export default function RootLayout({ children }) {
     <html lang="en" suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body suppressHydrationWarning className="flex min-h-full w-full max-w-full overflow-x-hidden flex-col bg-slate-50 text-slate-900 antialiased dark:bg-zinc-950 dark:text-zinc-50">
         <AuthProvider>
-          <Navbar />
-          <main className="flex-1">{children}</main>
+          <Suspense fallback={<div className="h-16 border-b border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-950" />}>
+            <Navbar />
+          </Suspense>
+          <main className="flex-1"><Suspense fallback={<div className="min-h-[50vh]" aria-busy="true" />}>{children}</Suspense></main>
           <Footer />
           <AuthModal />
           <CursorFollower />

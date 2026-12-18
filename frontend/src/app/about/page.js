@@ -1,10 +1,9 @@
-import { connection } from 'next/server';
 import PageHero from '@/components/PageHero';
 import { publicCmsFetch } from '@/lib/publicCms';
 import { PublicErrorState } from '@/components/public/PublicPrimitives';
 
+
 export async function generateMetadata() {
-  await connection();
   const { data } = await publicCmsFetch('/about', { tags: ['cms:about'], revalidate: 300 });
   const item = data?.item;
   return {
@@ -26,7 +25,6 @@ const FALLBACK = {
 };
 
 export default async function AboutPage() {
-  await connection();
   const { data, error } = await publicCmsFetch('/about', { tags: ['cms:about'], revalidate: 300 });
   const item = data?.item || FALLBACK;
   const values = Array.isArray(item.values) && item.values.length ? item.values : FALLBACK.values;

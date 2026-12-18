@@ -1,6 +1,6 @@
 import Link from 'next/link';
 
-export default function NotFound() {
+export default async function NotFound() {
   return (
     <main className="mx-auto flex min-h-[60vh] max-w-2xl flex-col items-center justify-center px-4 py-20 text-center">
       <p className="text-sm font-semibold uppercase tracking-[0.24em] text-indigo-600 dark:text-indigo-400">404</p>
@@ -10,3 +10,5 @@ export default function NotFound() {
     </main>
   );
 }
+
+export const dynamic = 'force-dynamic';

@@ -1,8 +1,8 @@
 import Link from 'next/link';
-import { connection } from 'next/server';
 import PageHero from '@/components/PageHero';
 import { publicCmsFetch } from '@/lib/publicCms';
 import { PublicEmptyState, PublicErrorState } from '@/components/public/PublicPrimitives';
+
 
 export const metadata = {
   title: 'Services | ForecastIQ',
@@ -10,7 +10,6 @@ export const metadata = {
 };
 
 export default async function ServicesPage() {
-  await connection();
   const { data, error } = await publicCmsFetch('/services', { tags: ['cms:services'], revalidate: 300, query: { limit: 100 } });
   const items = data?.items || [];
 

@@ -1,7 +1,7 @@
-import { connection } from 'next/server';
 import PageHero from '@/components/PageHero';
 import { publicCmsFetch } from '@/lib/publicCms';
 import { PublicEmptyState, PublicErrorState } from '@/components/public/PublicPrimitives';
+
 
 export const metadata = {
   title: 'Clients & Partners | ForecastIQ',
@@ -9,7 +9,6 @@ export const metadata = {
 };
 
 export default async function ClientsPage() {
-  await connection();
   const { data, error } = await publicCmsFetch('/clients', { tags: ['cms:clients'], revalidate: 300, query: { limit: 100 } });
   const items = data?.items || [];
 
