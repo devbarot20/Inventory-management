@@ -61,6 +61,7 @@ export default function Navbar() {
   // Dedicated Admin navigation links when in the admin section
   const adminLinks = [
     { href: '/admin', label: 'Overview' },
+    { href: '/admin/content', label: 'Content' },
     { href: '/admin/users', label: 'Users' },
     { href: '/admin/campaigns', label: 'Campaigns' },
     { href: '/admin/logs', label: 'Audit Logs' },
@@ -319,6 +320,14 @@ export default function Navbar() {
                           </div>
                           <span className="text-[11px] font-semibold text-indigo-200">Open →</span>
                         </Link>
+                        <Link
+                          href="/admin/content"
+                          onClick={() => setProfileMenuOpen(false)}
+                          className="mt-1.5 flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                        >
+                          <span>Content Studio</span>
+                          <span className="text-[11px] font-semibold text-slate-400">Open →</span>
+                        </Link>
                       </div>
                     )}
 
@@ -432,6 +441,17 @@ export default function Navbar() {
                 Admin Dashboard
               </span>
               <span className="text-xs text-indigo-200">Open →</span>
+            </Link>
+          )}
+
+          {user?.role === 'admin' && (
+            <Link
+              href="/admin/content"
+              onClick={() => setMobileMenuOpen(false)}
+              className="mb-1 flex items-center justify-between rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-sm font-bold text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-300"
+            >
+              <span>Content Studio</span>
+              <span className="text-xs text-indigo-400">Open →</span>
             </Link>
           )}
 

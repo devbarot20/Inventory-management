@@ -320,6 +320,58 @@ test.describe('Admin Panel Journey', () => {
     await expect(roleSelects).toHaveCount(0);
   });
 
+  test('admin can open Content Studio from admin nav and revalidate cache tags', async ({ page }) => {
+    await page.route(/\/api\/auth\/me/, async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: MOCK_ADMIN_USER }) });
+    });
+    let revalidateBody = null;
+    await page.route(/\/api\/admin\/cms\/revalidate/, async (route) => {
+      revalidateBody = route.request().postDataJSON();
+      await route.fulfill({ status: 202, contentType: 'application/json', body: JSON.stringify({ ok: true, tags: revalidateBody.tags, forwarded: { attempted: false, ok: false }, note: 'Revalidation accepted.' }) });
+    });
+    await page.addInitScript(() => window.localStorage.setItem('ifc_auth_token', 'mock_admin_token'));
+
+    await page.goto('/admin');
+    await expect(page.locator('nav a[href="/admin/content"]')).toBeVisible();
+    await page.click('nav a[href="/admin/content"]');
+    await expect(page).toHaveURL(/.*\/admin\/content/);
+    await expect(page.locator('[data-testid="cms-page-title"]')).toHaveText('Content Studio');
+    await expect(page.locator('[data-testid="cms-overview-link"]').first()).toBeVisible();
+
+    await page.click('[data-testid="cms-revalidate"]');
+    await expect(page.locator('[data-testid="cms-revalidate-result"]')).toHaveText('Revalidation accepted.');
+    expect(Array.isArray(revalidateBody.tags)).toBe(true);
+    expect(revalidateBody.tags).toContain('cms:services');
+  });
+
+  test('regular user cannot see Content Studio and is redirected away from /admin/content', async ({ page }) => {
+    await page.route(/\/api\/auth\/me/, async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: MOCK_REGULAR_USER }) });
+    });
+    await page.addInitScript(() => window.localStorage.setItem('ifc_auth_token', 'mock_regular_token'));
+
+    await page.goto('/');
+    await page.click('button[aria-label="User account profile menu"]');
+    await expect(page.locator('a[href="/admin/content"]')).toHaveCount(0);
+
+    await page.goto('/admin/content');
+    await expect(page).toHaveURL(/.*\/dashboard/);
+  });
+
+  test('admin content sidebar exposes all CMS sections on mobile', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.route(/\/api\/auth\/me/, async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: MOCK_ADMIN_USER }) });
+    });
+    await page.addInitScript(() => window.localStorage.setItem('ifc_auth_token', 'mock_admin_token'));
+
+    await page.goto('/admin/content');
+    await page.click('[data-testid="cms-nav-toggle"]');
+    await expect(page.locator('[data-testid="cms-sidebar"]')).toBeVisible();
+    await expect(page.locator('[data-testid="cms-nav-link"][href="/admin/content/articles"]')).toBeVisible();
+    await expect(page.locator('[data-testid="cms-nav-link"][href="/admin/content/applications"]')).toBeVisible();
+  });
+
   test('admin login page is dedicated sign-in without provision admin tab or create account button', async ({ page }) => {
     await page.goto('/admin/login');
     await expect(page.locator('text=Platform Administration')).toBeVisible();
