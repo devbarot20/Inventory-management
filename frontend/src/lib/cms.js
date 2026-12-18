@@ -337,7 +337,7 @@ export function validateCmsPayload(resource, payload, fields, { editing = false 
 
 export const cmsApi = {
   list: (resource, params = {}) => apiFetch(`/admin/cms/${resource}?${new URLSearchParams(params)}`),
-  get: (resource, id) => apiFetch(`/admin/cms/${resource}/${id}`).then((d) => d.item),
+  get: (resource, id, options = {}) => apiFetch(`/admin/cms/${resource}/${id}`, options).then((d) => d.item),
   create: (resource, payload) => apiFetch(`/admin/cms/${resource}`, { method: 'POST', body: JSON.stringify(payload) }).then((d) => d.item),
   update: (resource, id, payload) => apiFetch(`/admin/cms/${resource}/${id}`, { method: 'PUT', body: JSON.stringify(payload) }).then((d) => d.item),
   remove: (resource, id) => apiFetch(`/admin/cms/${resource}/${id}`, { method: 'DELETE' }),

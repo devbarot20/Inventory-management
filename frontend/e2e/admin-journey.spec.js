@@ -568,6 +568,45 @@ test.describe('Admin Panel Journey', () => {
     expect(posted).toBe(false);
   });
 
+  test('admin preview uses authenticated fetch, no URL secret, safe headers and plain-text rendering', async ({ page }) => {
+    const id = '507f1f77bcf86cd799439031';
+    let authHeader = null;
+    let previewRequests = 0;
+    await page.route(/\/api\/auth\/me/, async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: MOCK_ADMIN_USER }) });
+    });
+    await page.route(new RegExp(`/api/admin/cms/articles/${id}$`), async (route) => {
+      previewRequests += 1;
+      authHeader = route.request().headers()['authorization'];
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ item: { _id: id, title: '<script>alert(1)</script>', slug: 'draft-post', excerpt: 'excerpt', body: 'Plain draft body', status: 'draft' } }),
+      });
+    });
+    await page.addInitScript(() => window.localStorage.setItem('ifc_auth_token', 'mock_admin_token'));
+
+    const response = await page.goto(`/admin/content/preview/articles/${id}`);
+    expect(response.headers()['cache-control']).toContain('no-store');
+    expect(response.headers()['referrer-policy']).toBe('no-referrer');
+    expect(response.headers()['x-robots-tag']).toContain('noindex');
+    expect(page.url()).not.toMatch(/token|grant|secret/);
+    await expect(page.locator('[data-testid="cms-preview-banner"]')).toBeVisible();
+    await expect(page.locator('[data-testid="cms-preview"]')).toContainText('<script>alert(1)</script>');
+    await expect(page.locator('[data-testid="cms-preview"] script')).toHaveCount(0);
+    await expect.poll(() => previewRequests).toBe(1);
+    expect(authHeader).toBe('Bearer mock_admin_token');
+  });
+
+  test('non-admin users are redirected away from admin preview URLs', async ({ page }) => {
+    await page.route(/\/api\/auth\/me/, async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: MOCK_REGULAR_USER }) });
+    });
+    await page.addInitScript(() => window.localStorage.setItem('ifc_auth_token', 'mock_regular_token'));
+    await page.goto('/admin/content/preview/articles/507f1f77bcf86cd799439031');
+    await expect(page).toHaveURL(/.*\/dashboard/);
+  });
+
   test('admin login page is dedicated sign-in without provision admin tab or create account button', async ({ page }) => {
     await page.goto('/admin/login');
     await expect(page.locator('text=Platform Administration')).toBeVisible();
