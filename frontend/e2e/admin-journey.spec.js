@@ -683,6 +683,72 @@ test.describe('Admin Panel Journey', () => {
     await expect.poll(() => seenUrls.some((url) => url.includes('folder=blog'))).toBe(true);
   });
 
+  test('enquiry inbox masks PII by default and audited status updates use the admin API', async ({ page }) => {
+    let patched = null;
+    const id = '507f1f77bcf86cd799439041';
+    await page.route(/\/api\/auth\/me/, async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: MOCK_ADMIN_USER }) });
+    });
+    await page.route(/\/api\/admin\/cms\/enquiries(\?.*)?$/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: [{ _id: id, name: 'Jane Doe', email: 'private@example.com', subject: 'Question', message: 'Hello there', status: 'new', createdAt: '2026-01-01T00:00:00.000Z', ipAddress: '1.2.3.4', userAgent: 'internal-agent' }], total: 1, page: 1, totalPages: 1 }),
+      });
+    });
+    await page.route(new RegExp(`/api/admin/cms/enquiries/${id}$`), async (route) => {
+      patched = route.request().postDataJSON();
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ item: { _id: id, name: 'Jane Doe', email: 'private@example.com', status: patched.status, replyNotes: patched.replyNotes } }) });
+    });
+    await page.addInitScript(() => window.localStorage.setItem('ifc_auth_token', 'mock_admin_token'));
+
+    await page.goto('/admin/content/enquiries');
+    await expect(page.locator('[data-testid="cms-inbox-email"]')).toHaveText('p***@example.com');
+    await expect(page.locator('[data-testid="cms-inbox-table"]')).not.toContainText('private@example.com');
+    await expect(page.locator('[data-testid="cms-inbox-table"]')).not.toContainText('1.2.3.4');
+    await page.click('[data-testid="cms-inbox-open"]');
+    await expect(page.locator('[data-testid="cms-inbox-detail"]')).not.toContainText('private@example.com');
+    await page.click('[data-testid="cms-inbox-reveal"]');
+    await expect(page.locator('[data-testid="cms-inbox-detail"]')).toContainText('private@example.com');
+    await page.selectOption('[data-testid="cms-inbox-next-status"]', 'read');
+    await page.fill('[data-testid="cms-inbox-note"]', 'Handled');
+    await page.click('[data-testid="cms-inbox-save"]');
+    await expect.poll(() => patched).toEqual({ status: 'read', replyNotes: 'Handled' });
+  });
+
+  test('application inbox shows private CV metadata without URLs, IDs or public exposure', async ({ page }) => {
+    const id = '507f1f77bcf86cd799439042';
+    const cvId = '507f1f77bcf86cd799439099';
+    let publicApiCalls = 0;
+    await page.route(/\/api\/auth\/me/, async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: MOCK_ADMIN_USER }) });
+    });
+    await page.route(/\/api\/admin\/cms\/applications(\?.*)?$/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: [{ _id: id, name: 'John Doe', email: 'john@example.com', phone: '+15551234567', message: 'Interested', status: 'new', resumeMediaId: cvId, createdAt: '2026-01-01T00:00:00.000Z' }], total: 1, page: 1, totalPages: 1 }),
+      });
+    });
+    await page.route(new RegExp(`/api/admin/cms/applications/${id}$`), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ item: { _id: id, name: 'John Doe', email: 'john@example.com', phone: '+15551234567', status: 'reviewing', resumeMediaId: cvId } }) });
+    });
+    await page.route(/\/api\/careers|\/api\/media|\/api\/articles/, async (route) => { publicApiCalls += 1; await route.abort(); });
+    await page.addInitScript(() => window.localStorage.setItem('ifc_auth_token', 'mock_admin_token'));
+
+    await page.goto('/admin/content/applications');
+    await expect(page.locator('[data-testid="cms-inbox-phone"]')).toHaveText('****4567');
+    await expect(page.locator('[data-testid="cms-inbox-table"]')).not.toContainText('john@example.com');
+    await page.click('[data-testid="cms-inbox-open"]');
+    await expect(page.locator('[data-testid="cms-cv-metadata"]')).toContainText('Private CV on file');
+    await expect(page.locator('[data-testid="cms-cv-access-disabled"]')).toBeDisabled();
+    await expect(page.locator('[data-testid="cms-inbox-detail"]')).not.toContainText(cvId);
+    await page.selectOption('[data-testid="cms-inbox-next-status"]', 'reviewing');
+    await page.click('[data-testid="cms-inbox-save"]');
+    await expect(page.locator('[data-testid="cms-inbox-detail"] [data-testid="cms-status"]')).toHaveText('reviewing');
+    expect(publicApiCalls).toBe(0);
+  });
+
   test('admin login page is dedicated sign-in without provision admin tab or create account button', async ({ page }) => {
     await page.goto('/admin/login');
     await expect(page.locator('text=Platform Administration')).toBeVisible();
