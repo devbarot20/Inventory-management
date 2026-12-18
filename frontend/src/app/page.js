@@ -1,26 +1,32 @@
-'use client';
+import { publicCmsFetch, getPublicSiteSettings } from '@/lib/publicCms';
+import HomeClient from '@/components/public/HomeClient';
 
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { useAuth } from '@/context/AuthContext';
-import Landing from '@/components/landing/Landing';
+export const metadata = {
+  title: 'Inventory Demand Forecaster for Flash Sales | ForecastIQ',
+  description: 'All-in-one demand forecasting, stockout risk mitigation, and scenario planning for high-velocity flash sales and seasonal promotions.',
+};
 
-export default function Home() {
-  const { user } = useAuth();
-  const router = useRouter();
+export default async function Home() {
+  const [settingsRes, homeRes, testimonialsRes, faqsRes] = await Promise.all([
+    publicCmsFetch('/site/settings', { tags: ['cms:settings'], revalidate: 300 }),
+    publicCmsFetch('/home/sections', { tags: ['cms:home'], revalidate: 300 }),
+    publicCmsFetch('/testimonials', { tags: ['cms:testimonials'], revalidate: 300, query: { featured: 'true', limit: 3 } }),
+    publicCmsFetch('/faqs', { tags: ['cms:faqs'], revalidate: 300 }),
+  ]);
 
-  // Signed-in users go straight to the dashboard; the landing page is for visitors.
-  useEffect(() => {
-    if (user) router.replace('/dashboard');
-  }, [user, router]);
+  const settings = settingsRes.data?.item || await getPublicSiteSettings().catch(() => null);
+  const sections = homeRes.data?.items || [];
+  const testimonials = testimonialsRes.data?.items || [];
+  const faqGroups = faqsRes.data?.groups || [];
+  const faqItems = faqGroups.flatMap((g) => (g.items || []).map((item) => ({ ...item, groupName: g.name }))).slice(0, 3);
 
-  if (user) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-indigo-600 border-t-transparent" />
-      </div>
-    );
-  }
-
-  return <Landing />;
+  return (
+    <HomeClient
+      settings={settings}
+      sections={sections}
+      testimonials={testimonials}
+      faqs={faqItems}
+      cmsError={settingsRes.error || homeRes.error || null}
+    />
+  );
 }

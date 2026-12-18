@@ -93,7 +93,7 @@ const SCENARIOS = {
   optimistic: { label: 'Optimistic', units: '4,268', risk: 'Critical', restock: '3,926', color: 'text-rose-600 dark:text-rose-400', note: 'Campaign goes viral. Shows how much stock you need to avoid selling out.' },
 };
 
-const FAQS = [
+const DEFAULT_FAQS = [
   { q: 'Who is this built for?', a: 'Online sellers and warehouse teams running flash sales or seasonal promotions who need to decide how much stock to hold before the campaign starts.' },
   { q: 'How is the forecast calculated?', a: 'Each SKU’s recent daily sales velocity is combined with the discount you plan and an elasticity estimate. The result is turned into three demand scenarios and compared with available stock and lead time.' },
   { q: 'What can I do after signing in?', a: 'Manage products and stock, create flash-sale campaigns, generate forecasts, import data from CSV and review forecast accuracy, all from one workspace.' },
@@ -130,11 +130,17 @@ function Check() {
   );
 }
 
-export default function Landing() {
+export default function Landing({ settings, sections = [], testimonials = [], faqs = [], cmsError = null }) {
   const { openAuthModal } = useAuth();
   const [scenario, setScenario] = useState('baseline');
   const [openFaq, setOpenFaq] = useState(0);
   const sc = SCENARIOS[scenario];
+  const heroSection = sections.find((s) => s.key === 'hero' || s.type === 'hero');
+  const faqItems = faqs.length ? faqs.map((f) => ({ q: f.question, a: f.answer })) : DEFAULT_FAQS;
+  const heroEyebrow = heroSection?.eyebrow || 'Flash-sale demand forecasting';
+  const heroTitle = heroSection?.title || 'Never run out of stock during a flash sale';
+  const heroDesc = heroSection?.body || 'Predict demand for every product, see stockout risk before it happens, and know exactly how much to reorder.';
+  const heroCta = heroSection?.ctaLabel || 'Create free account';
 
   return (
     <div className="overflow-x-clip">
@@ -142,21 +148,21 @@ export default function Landing() {
       <section className="relative bg-gradient-to-b from-indigo-50 via-white to-white pb-20 pt-16 dark:from-zinc-900 dark:via-zinc-950 dark:to-zinc-950 sm:pt-24">
         <div className="mx-auto grid max-w-7xl items-center gap-14 px-4 sm:px-6 lg:grid-cols-2 lg:px-8">
           <div>
-            <Eyebrow>Flash-sale demand forecasting</Eyebrow>
+            <Eyebrow>{heroEyebrow}</Eyebrow>
             <h1 className="mt-6 text-5xl font-extrabold leading-[1.05] tracking-tight text-slate-900 dark:text-zinc-50 sm:text-6xl xl:text-7xl">
-              Never run out of stock during a{' '}
-              <span className="text-indigo-600 dark:text-indigo-400">flash sale</span>
+              {heroTitle.includes('flash sale') ? <>{heroTitle.split('flash sale')[0]}<span className="text-indigo-600 dark:text-indigo-400">flash sale</span>{heroTitle.split('flash sale').slice(1).join('flash sale')}</> : heroTitle}
             </h1>
             <p className="mt-7 max-w-xl text-xl leading-relaxed text-slate-600 dark:text-zinc-400 sm:text-2xl">
-              Predict demand for every product, see stockout risk before it happens, and know exactly how much to reorder.
+              {heroDesc}
             </p>
+            {cmsError ? <p role="status" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900/40 dark:bg-amber-950/20 dark:text-amber-300">Live CMS content is unavailable right now; showing default page content.</p> : null}
             <div className="mt-10 flex flex-col gap-4 sm:flex-row">
               <button
                 type="button"
                 onClick={() => openAuthModal('register')}
                 className="rounded-2xl bg-indigo-600 px-8 py-4 text-lg font-bold text-white shadow-lg shadow-indigo-600/25 transition duration-300 hover:-translate-y-1 hover:bg-indigo-700 hover:shadow-xl hover:shadow-indigo-600/40 active:scale-95"
               >
-                Create free account
+                {heroCta}
               </button>
               <button
                 type="button"
@@ -326,6 +332,26 @@ export default function Landing() {
           <WorkspaceTabs />
         </div>
       </section>
+
+      {/* TESTIMONIALS */}
+      {testimonials.length > 0 ? (
+        <section className="bg-slate-50 py-24 dark:bg-zinc-900/40">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <SectionHead eyebrow="Testimonials" title="Trusted by planning teams" text="What teams say about using ForecastIQ." />
+            <div className="mt-14 grid gap-6 md:grid-cols-3">
+              {testimonials.map((t) => (
+                <blockquote key={t.id} className="rounded-3xl border border-slate-200 bg-white p-7 dark:border-zinc-800 dark:bg-zinc-900">
+                  <p className="text-lg leading-8 text-slate-700 dark:text-zinc-300">“{t.quote}”</p>
+                  <footer className="mt-6 border-t border-slate-100 pt-4 dark:border-zinc-800">
+                    <p className="font-semibold text-slate-900 dark:text-zinc-100">{t.authorName}</p>
+                    <p className="text-sm text-slate-500 dark:text-zinc-400">{[t.authorRole, t.authorCompany].filter(Boolean).join(', ')}</p>
+                  </footer>
+                </blockquote>
+              ))}
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       {/* FAQ */}
       <section id="faq" className="scroll-mt-24 bg-violet-50 py-24 dark:bg-zinc-900/40">
