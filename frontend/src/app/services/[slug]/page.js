@@ -1,10 +1,12 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { connection } from 'next/server';
 import PageHero from '@/components/PageHero';
 import { publicCmsFetch } from '@/lib/publicCms';
 import { PublicErrorState } from '@/components/public/PublicPrimitives';
 
 export async function generateMetadata({ params }) {
+  await connection();
   const { slug } = await params;
   const { data } = await publicCmsFetch(`/services/${slug}`, { tags: ['cms:services', `cms:service:${slug}`], revalidate: 300 });
   const item = data?.item;
@@ -22,6 +24,7 @@ export async function generateMetadata({ params }) {
 }
 
 export default async function ServiceDetailPage({ params }) {
+  await connection();
   const { slug } = await params;
   const { data, error, notFound: missing } = await publicCmsFetch(`/services/${slug}`, { tags: ['cms:services', `cms:service:${slug}`], revalidate: 300 });
   if (missing) notFound();

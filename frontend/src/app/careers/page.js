@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { connection } from 'next/server';
 import PageHero from '@/components/PageHero';
 import { publicCmsFetch, formatCmsDate } from '@/lib/publicCms';
 import { PublicEmptyState, PublicErrorState } from '@/components/public/PublicPrimitives';
@@ -9,6 +10,7 @@ export const metadata = {
 };
 
 export default async function CareersPage() {
+  await connection();
   const { data, error } = await publicCmsFetch('/careers', { tags: ['cms:careers'], revalidate: 300, query: { limit: 100 } });
   const items = data?.items || [];
 

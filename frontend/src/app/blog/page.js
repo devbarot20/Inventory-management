@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { connection } from 'next/server';
 import PageHero from '@/components/PageHero';
 import { publicCmsFetch, formatCmsDate } from '@/lib/publicCms';
 import { PublicEmptyState, PublicErrorState } from '@/components/public/PublicPrimitives';
@@ -9,6 +10,7 @@ export const metadata = {
 };
 
 export default async function BlogPage({ searchParams }) {
+  await connection();
   const params = await searchParams;
   const category = typeof params?.category === 'string' ? params.category : '';
   const search = typeof params?.search === 'string' ? params.search : '';

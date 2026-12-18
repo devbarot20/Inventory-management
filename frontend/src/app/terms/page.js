@@ -1,8 +1,10 @@
+import { connection } from 'next/server';
 import PageHero from '@/components/PageHero';
 import { publicCmsFetch, formatCmsDate } from '@/lib/publicCms';
 import { PublicErrorState, PublicEmptyState } from '@/components/public/PublicPrimitives';
 
 export async function generateMetadata() {
+  await connection();
   const { data } = await publicCmsFetch('/legal/terms', { tags: ['cms:legal', 'cms:legal:terms'], revalidate: 300 });
   const item = data?.item;
   return {
@@ -13,6 +15,7 @@ export async function generateMetadata() {
 }
 
 export default async function TermsPage() {
+  await connection();
   const { data, error, notFound } = await publicCmsFetch('/legal/terms', { tags: ['cms:legal', 'cms:legal:terms'], revalidate: 300 });
   const item = data?.item;
 

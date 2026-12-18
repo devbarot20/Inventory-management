@@ -1,3 +1,4 @@
+import { connection } from 'next/server';
 import { publicCmsFetch, getPublicSiteSettings } from '@/lib/publicCms';
 import HomeClient from '@/components/public/HomeClient';
 
@@ -7,6 +8,7 @@ export const metadata = {
 };
 
 export default async function Home() {
+  await connection();
   const [settingsRes, homeRes, testimonialsRes, faqsRes] = await Promise.all([
     publicCmsFetch('/site/settings', { tags: ['cms:settings'], revalidate: 300 }),
     publicCmsFetch('/home/sections', { tags: ['cms:home'], revalidate: 300 }),

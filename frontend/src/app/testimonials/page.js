@@ -1,3 +1,4 @@
+import { connection } from 'next/server';
 import PageHero from '@/components/PageHero';
 import { publicCmsFetch } from '@/lib/publicCms';
 import { PublicEmptyState, PublicErrorState } from '@/components/public/PublicPrimitives';
@@ -14,6 +15,7 @@ function Stars({ rating }) {
 }
 
 export default async function TestimonialsPage() {
+  await connection();
   const { data, error } = await publicCmsFetch('/testimonials', { tags: ['cms:testimonials'], revalidate: 300, query: { limit: 100 } });
   const items = data?.items || [];
 
