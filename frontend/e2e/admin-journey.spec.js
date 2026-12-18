@@ -607,6 +607,49 @@ test.describe('Admin Panel Journey', () => {
     await expect(page).toHaveURL(/.*\/dashboard/);
   });
 
+  test('site settings editor loads and saves published-safe configuration', async ({ page }) => {
+    let savedBody = null;
+    await page.route(/\/api\/auth\/me/, async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: MOCK_ADMIN_USER }) });
+    });
+    await page.route(/\/api\/admin\/cms\/settings(\?.*)?$/, async (route) => {
+      if (route.request().method() === 'PUT') {
+        savedBody = route.request().postDataJSON();
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ item: savedBody }) });
+        return;
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ item: { key: 'default', siteName: 'ForecastIQ', contactEmail: 'forecastiq.team@gmail.com', navigation: [{ label: 'Home', href: '/' }] } }) });
+    });
+    await page.addInitScript(() => window.localStorage.setItem('ifc_auth_token', 'mock_admin_token'));
+
+    await page.goto('/admin/content/settings');
+    await expect(page.locator('[data-testid="cms-page-title"]')).toHaveText('Site Settings');
+    await expect(page.locator('[data-testid="cms-setting-siteName"]')).toHaveValue('ForecastIQ');
+    await page.fill('[data-testid="cms-setting-tagline"]', 'Plan with confidence');
+    await page.click('[data-testid="cms-settings-save"]');
+    await expect.poll(() => savedBody).not.toBe(null);
+    expect(savedBody.tagline).toBe('Plan with confidence');
+    expect(savedBody.navigation).toEqual([{ label: 'Home', href: '/' }]);
+  });
+
+  test('site settings editor rejects malformed JSON without calling the API', async ({ page }) => {
+    let putCalled = false;
+    await page.route(/\/api\/auth\/me/, async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: MOCK_ADMIN_USER }) });
+    });
+    await page.route(/\/api\/admin\/cms\/settings(\?.*)?$/, async (route) => {
+      if (route.request().method() === 'PUT') putCalled = true;
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ item: {} }) });
+    });
+    await page.addInitScript(() => window.localStorage.setItem('ifc_auth_token', 'mock_admin_token'));
+
+    await page.goto('/admin/content/settings');
+    await page.fill('[data-testid="cms-setting-navigation"]', '{ not json }');
+    await page.click('[data-testid="cms-settings-save"]');
+    await expect(page.locator('[data-testid="cms-settings-form"]')).toContainText('Enter valid JSON.');
+    expect(putCalled).toBe(false);
+  });
+
   test('admin login page is dedicated sign-in without provision admin tab or create account button', async ({ page }) => {
     await page.goto('/admin/login');
     await expect(page.locator('text=Platform Administration')).toBeVisible();
