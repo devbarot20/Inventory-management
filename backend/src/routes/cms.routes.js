@@ -14,8 +14,10 @@ router.put('/settings', ctrl.updateSettings);
 
 router.get('/enquiries', extras.listEnquiries);
 router.patch('/enquiries/:id', extras.updateEnquiry);
+router.delete('/enquiries/:id', extras.deleteEnquiry);
 router.get('/applications', extras.listApplications);
 router.patch('/applications/:id', extras.updateApplication);
+router.delete('/applications/:id', extras.deleteApplication);
 router.get('/media', extras.listMedia);
 router.post('/documents/:id/access-url', extras.getDocumentAccessUrl);
 router.delete('/documents/:id', extras.deleteDocument);

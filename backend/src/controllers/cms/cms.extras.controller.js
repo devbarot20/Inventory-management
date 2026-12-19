@@ -31,6 +31,13 @@ exports.updateEnquiry = async (req,res,next)=>{ try{
   res.json({item:updated});
 } catch(e){ next(e);} };
 
+exports.deleteEnquiry = async (req,res,next)=>{ try{
+  assertObjectId(req.params.id);
+  const item=await ContactEnquiry.findById(req.params.id); if(!item||item.deletedAt) throw ApiError.notFound('Enquiry not found');
+  await runAuditedMutation({adminId:req.user._id,adminEmail:req.user.email,action:'CMS_ENQUIRY_DELETE',targetId:item._id,targetEmail:item.email,details:{subject:item.subject},...meta(req)}, async()=>{ item.deletedAt = new Date(); await item.save(); return {deleted:true}; });
+  res.json({ok:true});
+} catch(e){ next(e);} };
+
 exports.listApplications = async (req,res,next)=>{ try{ res.json(await list(JobApplication, req)); } catch(e){ next(e);} };
 exports.updateApplication = async (req,res,next)=>{ try{
   assertObjectId(req.params.id);
@@ -39,6 +46,13 @@ exports.updateApplication = async (req,res,next)=>{ try{
   const data=applicationUpdateSchema.parse(req.body);
   const updated=await runAuditedMutation({adminId:req.user._id,adminEmail:req.user.email,action:'CMS_APPLICATION_UPDATE',targetId:item._id,targetEmail:item.email,details:{before,after:data},...meta(req)}, async()=>{ Object.assign(item,data); await item.save(); return item; });
   res.json({item:updated});
+} catch(e){ next(e);} };
+
+exports.deleteApplication = async (req,res,next)=>{ try{
+  assertObjectId(req.params.id);
+  const item=await JobApplication.findById(req.params.id); if(!item||item.deletedAt) throw ApiError.notFound('Application not found');
+  await runAuditedMutation({adminId:req.user._id,adminEmail:req.user.email,action:'CMS_APPLICATION_DELETE',targetId:item._id,targetEmail:item.email,details:{job:item.job,resumeMediaId:item.resumeMediaId||null},...meta(req)}, async()=>{ item.deletedAt = new Date(); await item.save(); return {deleted:true}; });
+  res.json({ok:true});
 } catch(e){ next(e);} };
 
 async function findCvDocument(id) {
