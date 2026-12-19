@@ -64,7 +64,8 @@ function createApp() {
     });
   });
 
-  app.use('/api', apiRateLimiter);
+  // Apply general limiter once to both /api and root-mounted compatibility routes (D-3).
+  app.use(apiRateLimiter);
   app.use('/api', routes);
 
   // Fallback: also mount routes at root without /api prefix so requests like /products or /auth/register succeed

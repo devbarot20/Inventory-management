@@ -80,6 +80,36 @@ describe('Security Hardening & Error Handling Tests (Section 11)', () => {
       expect(r3.body.error).toBeDefined();
       expect(r3.body.error.message).toMatch(/Too many requests, slow down/i);
     });
+
+    it('applies the general limiter to both /api and root-mounted compatibility routes (D-3)', async () => {
+      const testApp = express();
+      const testLimiter = rateLimit({
+        windowMs: 60 * 1000,
+        limit: 2,
+        standardHeaders: 'draft-7',
+        legacyHeaders: false,
+        handler: (req, res, next) => {
+          next(ApiError.tooManyRequests('Too many requests, slow down.'));
+        },
+      });
+
+      testApp.use(testLimiter);
+      const routes = express.Router();
+      routes.get('/health', (req, res) => res.json({ status: 'ok' }));
+      testApp.use('/api', routes);
+      testApp.use('/', routes);
+      testApp.use(errorHandler);
+
+      // Same limiter budget is shared across both mount paths.
+      expect((await request(testApp).get('/api/health')).status).toBe(200);
+      expect((await request(testApp).get('/health')).status).toBe(200);
+      const limitedApi = await request(testApp).get('/api/health');
+      const limitedRoot = await request(testApp).get('/health');
+      expect(limitedApi.status).toBe(429);
+      expect(limitedRoot.status).toBe(429);
+      expect(limitedApi.body.error.message).toMatch(/Too many requests/i);
+      expect(limitedRoot.body.error.message).toMatch(/Too many requests/i);
+    });
   });
 
   describe('Payload Size Limit', () => {
