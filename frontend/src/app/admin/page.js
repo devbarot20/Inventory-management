@@ -241,7 +241,7 @@ export default function AdminDashboardPage() {
             {stats?.totalForecasts ?? 0}
           </p>
           <p className="mt-0.5 text-[11px] text-slate-500 dark:text-zinc-400 sm:mt-1 sm:text-xs">
-            94.2% accuracy
+            Forecast runs recorded
           </p>
         </div>
       </section>
@@ -327,19 +327,19 @@ export default function AdminDashboardPage() {
           {/* Engine Calibration */}
           <div className="mt-4 border-t border-slate-100 pt-3 dark:border-zinc-800 sm:mt-5 sm:pt-4">
             <span className="text-xs font-normal text-slate-500 dark:text-zinc-400">
-              Model Calibration
+              Forecast activity
             </span>
             <div className="mt-2 grid grid-cols-2 gap-3 text-xs font-mono sm:mt-2.5 sm:gap-4">
               <div className="min-w-0">
-                <span className="block truncate text-[11px] text-slate-400 sm:text-xs">MAPE</span>
+                <span className="block truncate text-[11px] text-slate-400 sm:text-xs">Forecast runs</span>
                 <p className="mt-0.5 text-sm font-medium text-slate-900 dark:text-zinc-100">
-                  5.8%
+                  {stats?.totalForecasts ?? 0}
                 </p>
               </div>
               <div className="min-w-0">
-                <span className="block truncate text-[11px] text-slate-400 sm:text-xs">Throughput</span>
+                <span className="block truncate text-[11px] text-slate-400 sm:text-xs">Campaigns</span>
                 <p className="mt-0.5 text-sm font-medium text-slate-900 dark:text-zinc-100">
-                  142 / day
+                  {stats?.totalCampaigns ?? 0}
                 </p>
               </div>
             </div>
@@ -388,9 +388,9 @@ export default function AdminDashboardPage() {
             </div>
 
             <div className="flex items-center justify-between gap-2">
-              <span className="shrink-0 font-sans text-slate-500 dark:text-zinc-400">Tests</span>
+              <span className="shrink-0 font-sans text-slate-500 dark:text-zinc-400">API status</span>
               <span className="truncate font-medium text-emerald-600 dark:text-emerald-400">
-                168/168
+                {health?.status || 'ok'}
               </span>
             </div>
           </div>
