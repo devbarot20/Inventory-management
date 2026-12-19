@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import PageHero from '@/components/PageHero';
 import { publicCmsFetch, formatCmsDate } from '@/lib/publicCms';
 import { PublicErrorState } from '@/components/public/PublicPrimitives';
+import ApplicationClient from '@/components/public/ApplicationClient';
 
 
 export async function generateMetadata({ params }) {
@@ -48,6 +49,8 @@ export default async function CareerDetailPage({ params }) {
                   </ul>
                 </div>
               ) : null}
+
+              {item.applicationMode !== 'external' ? <ApplicationClient slug={item.slug} roleTitle={item.title} /> : null}
             </article>
             <aside className="rounded-3xl border border-slate-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
               <h2 className="text-base font-semibold text-slate-900 dark:text-zinc-50">Role details</h2>
@@ -58,8 +61,14 @@ export default async function CareerDetailPage({ params }) {
               </dl>
               <div className="mt-6 rounded-2xl bg-slate-50 p-4 text-sm text-slate-600 dark:bg-zinc-950 dark:text-zinc-400">
                 <p className="font-medium text-slate-900 dark:text-zinc-100">How to apply</p>
-                <p className="mt-2">Please contact us with the role title and your details. The secure application form will be available in a future update.</p>
-                <Link href="/contact" className="mt-4 inline-flex rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">Contact us</Link>
+                {item.applicationMode === 'external' && item.externalUrl ? (
+                  <>
+                    <p className="mt-2">This role is handled on our careers partner site.</p>
+                    <a href={item.externalUrl} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">Apply externally</a>
+                  </>
+                ) : (
+                  <p className="mt-2">Use the secure form below to send your details and CV directly to our team.</p>
+                )}
               </div>
             </aside>
           </div>
