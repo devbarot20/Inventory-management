@@ -2,6 +2,7 @@
 
 const mongoose = require('mongoose');
 require('dotenv').config({ quiet: true });
+const env = require('../src/config/env');
 const { connectDB } = require('../src/config/db');
 const { User } = require('../src/models');
 
@@ -19,7 +20,7 @@ async function createAdmin() {
     throw new Error('ADMIN_PASSWORD must be between 12 and 128 characters.');
   }
 
-  await connectDB();
+  await connectDB(env.mongodbUri);
 
   const existing = await User.findOne({ email });
   if (existing) {
