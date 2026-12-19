@@ -116,15 +116,20 @@ export default function CmsInbox({ kind, title, description, statuses, isApplica
   }
 
   function exportCsv() {
-    const rows = (items || []).map((item) => ({
-      name: item.name || '',
-      email: revealed && selected?.id === item?.id ? (item.email || '') : maskEmail(item.email),
-      phone: isApplication ? (revealed && selected?.id === item?.id ? (item.phone || '') : maskPhone(item.phone)) : undefined,
-      subject: !isApplication ? (item.subject || '') : undefined,
-      status: item.status || '',
-      received: item.createdAt || '',
-      message: item.message || '',
-    }));
+    const selectedId = selected?._id || selected?.id;
+    const rows = (items || []).map((item) => {
+      const rowId = item?._id || item?.id;
+      const isRevealedRow = revealed && selectedId && rowId === selectedId;
+      return {
+        name: item.name || '',
+        email: isRevealedRow ? (item.email || '') : maskEmail(item.email),
+        phone: isApplication ? (isRevealedRow ? (item.phone || '') : maskPhone(item.phone)) : undefined,
+        subject: !isApplication ? (item.subject || '') : undefined,
+        status: item.status || '',
+        received: item.createdAt || '',
+        message: item.message || '',
+      };
+    });
     const headers = Object.keys(rows[0] || { name: '', email: '', status: '', received: '', message: '' });
     const escape = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
     const csv = [headers.join(','), ...rows.map((row) => headers.map((h) => escape(row[h])).join(','))].join('\n');
