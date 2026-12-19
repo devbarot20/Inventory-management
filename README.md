@@ -41,7 +41,7 @@ An end-to-end MVP web application designed for e-commerce shops to estimate **pr
 │   │   │   └── backtest.service.js   # Time-ordered backtest evaluation engine
 │   │   ├── app.js               # Express app factory (used by server and test runner)
 │   │   └── server.js            # HTTP server entry point (Port 5001)
-│   └── tests/                   # 16 Jest test suites (133 tests, in-memory MongoDB)
+│   └── tests/                   # 28 Jest test suites (213 tests, in-memory MongoDB)
 ├── frontend/
 │   ├── e2e/                     # Playwright End-to-End test suites (11 smoke & journey tests)
 │   └── src/
@@ -392,7 +392,7 @@ MUG-WHT-01,98,false
 ### Backend Tests & Code Quality
 ```bash
 cd backend
-npm test                # Runs 16 test suites (133 tests) in-memory
+npm test                # Runs 28 test suites (213 tests) in-memory
 npm run lint            # ESLint static analysis (0 errors, 0 warnings)
 npm run format:check    # Prettier formatting verification
 npm run backtest        # CLI time-ordered backtest evaluation
