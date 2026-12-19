@@ -47,6 +47,7 @@ const forecastSchema = new mongoose.Schema(
     },
     // When stock would run out in the high-demand case (null if it never runs out).
     expectedRunOutTime: { type: Date, default: null },
+    riskReason: { type: String, default: null },
     baselineDailyUnits: { type: Number, default: null, min: 0 },
     upliftRatio: { type: Number, default: null, min: 0 },
     similarSalesUsed: { type: Number, default: 0, min: 0 },

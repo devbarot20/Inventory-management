@@ -169,12 +169,16 @@ describe('Forecast API Endpoint (E3, E4)', () => {
     expect(highStockForecast.unitsAvailable).toBe(200);
     expect(highStockForecast.riskLevel).toBe('low');
     expect(highStockForecast.expectedRunOutTime).toBeNull();
+    expect(typeof highStockForecast.riskReason).toBe('string');
+    expect(highStockForecast.riskReason.length).toBeGreaterThan(0);
 
     // 15 units available is less than expected -> High risk
     expect(lowStockForecast.status).toBe('ok');
     expect(lowStockForecast.unitsAvailable).toBe(15);
     expect(lowStockForecast.riskLevel).toBe('high');
     expect(lowStockForecast.expectedRunOutTime).toBeTruthy();
+    expect(typeof lowStockForecast.riskReason).toBe('string');
+    expect(lowStockForecast.riskReason.length).toBeGreaterThan(0);
 
     // Verify stored in DB
     const runInDb = await ForecastRun.findById(run.id);

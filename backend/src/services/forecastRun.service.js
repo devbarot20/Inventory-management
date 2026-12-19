@@ -163,6 +163,7 @@ async function executeForecastRun(saleEventId, userId, customConfig = {}) {
     unitsAvailable: r.unitsAvailable,
     riskLevel: r.riskLevel,
     expectedRunOutTime: r.expectedRunOutTime,
+    riskReason: r.riskReason,
     baselineDailyUnits: r.baselineDailyUnits,
     upliftRatio: r.upliftRatio,
     similarSalesUsed: r.similarSalesUsed,
