@@ -349,8 +349,12 @@ export const cmsApi = {
   listMedia: (params = {}) => apiFetch(`/admin/cms/media?${new URLSearchParams(params)}`),
   listEnquiries: (params = {}) => apiFetch(`/admin/cms/enquiries?${new URLSearchParams(params)}`),
   updateEnquiry: (id, payload) => apiFetch(`/admin/cms/enquiries/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }).then((d) => d.item),
+  deleteEnquiry: (id) => apiFetch(`/admin/cms/enquiries/${id}`, { method: 'DELETE' }),
   listApplications: (params = {}) => apiFetch(`/admin/cms/applications?${new URLSearchParams(params)}`),
   updateApplication: (id, payload) => apiFetch(`/admin/cms/applications/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }).then((d) => d.item),
+  deleteApplication: (id) => apiFetch(`/admin/cms/applications/${id}`, { method: 'DELETE' }),
+  getCvAccessUrl: (id) => apiFetch(`/admin/cms/documents/${id}/access-url`, { method: 'POST', body: JSON.stringify({}) }),
+  deleteCv: (id) => apiFetch(`/admin/cms/documents/${id}`, { method: 'DELETE' }),
   revalidate: (tags) => apiFetch('/admin/cms/revalidate', { method: 'POST', body: JSON.stringify({ tags }) }),
   previewGrant: (resource, id) => apiFetch(`/admin/cms/${resource}/${id}/preview-grant`, { method: 'POST' }),
 };

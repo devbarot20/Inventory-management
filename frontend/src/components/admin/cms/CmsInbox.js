@@ -24,9 +24,11 @@ export default function CmsInbox({ kind, title, description, statuses, isApplica
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const listFn = isApplication ? cmsApi.listApplications : cmsApi.listEnquiries;
   const updateFn = isApplication ? cmsApi.updateApplication : cmsApi.updateEnquiry;
+  const deleteFn = isApplication ? cmsApi.deleteApplication : cmsApi.deleteEnquiry;
 
   const load = useCallback(async () => {
     const params = { page: String(page), limit: '20' };
@@ -82,6 +84,59 @@ export default function CmsInbox({ kind, title, description, statuses, isApplica
     }
   }
 
+  async function removeRecord() {
+    if (!selected) return;
+    setBusy(true);
+    try {
+      await deleteFn(selected._id || selected.id);
+      setConfirmDelete(false);
+      setSelected(null);
+      setToast('Record deleted and audited.');
+      await load();
+    } catch (err) {
+      setToast(err.message || 'Could not delete record');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function openCv() {
+    if (!selected?.resumeMediaId) return;
+    setBusy(true);
+    try {
+      const data = await cmsApi.getCvAccessUrl(selected.resumeMediaId);
+      if (!data?.url) throw new Error('Signed CV access was not available.');
+      window.open(data.url, '_blank', 'noopener,noreferrer');
+      setToast('Short-lived CV access link opened.');
+    } catch (err) {
+      setToast(err.message || 'Could not open CV');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function exportCsv() {
+    const rows = (items || []).map((item) => ({
+      name: item.name || '',
+      email: revealed && selected?.id === item?.id ? (item.email || '') : maskEmail(item.email),
+      phone: isApplication ? (revealed && selected?.id === item?.id ? (item.phone || '') : maskPhone(item.phone)) : undefined,
+      subject: !isApplication ? (item.subject || '') : undefined,
+      status: item.status || '',
+      received: item.createdAt || '',
+      message: item.message || '',
+    }));
+    const headers = Object.keys(rows[0] || { name: '', email: '', status: '', received: '', message: '' });
+    const escape = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+    const csv = [headers.join(','), ...rows.map((row) => headers.map((h) => escape(row[h])).join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${kind}-inbox.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   const columns = [
     { name: 'name', label: 'Name' },
     { name: 'email', label: 'Email', render: (item) => <span data-testid="cms-inbox-email">{maskEmail(item.email)}</span> },
@@ -107,7 +162,8 @@ export default function CmsInbox({ kind, title, description, statuses, isApplica
           {statuses.map((value) => <option key={value} value={value}>{value.replace(/_/g, ' ')}</option>)}
         </select>
         <span data-testid="cms-inbox-total" className="text-xs text-slate-500 dark:text-zinc-400">{total} record{total === 1 ? '' : 's'}</span>
-        <span className="text-[11px] text-slate-500 dark:text-zinc-400">Contact details are masked until you open a record.</span>
+        <button type="button" data-testid="cms-inbox-export" onClick={exportCsv} disabled={!items || items.length === 0} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800">Export CSV</button>
+        <span className="text-[11px] text-slate-500 dark:text-zinc-400">Contact details are masked until you open a record. Exports omit CV links.</span>
       </div>
 
       {toast ? <p role="status" className="rounded-lg bg-indigo-50 px-3 py-2 text-xs text-indigo-700 dark:bg-indigo-950/30 dark:text-indigo-300">{toast}</p> : null}
@@ -153,10 +209,16 @@ export default function CmsInbox({ kind, title, description, statuses, isApplica
                 <div data-testid="cms-cv-metadata" className="rounded-lg bg-slate-50 p-3 dark:bg-zinc-950">
                   <p className="text-xs font-semibold text-slate-700 dark:text-zinc-200">CV document</p>
                   <p className="mt-1 text-[11px] text-slate-500 dark:text-zinc-400">
-                    {selected.resumeMediaId ? 'Private CV on file. No public URL or document ID is shown here.' : 'No CV submitted.'}
+                    {selected.resumeMediaId ? 'Private CV on file. Access is authorised and time-limited; no public URL or document ID is shown.' : 'No CV submitted.'}
                   </p>
-                  <button type="button" data-testid="cms-cv-access-disabled" disabled className="mt-2 cursor-not-allowed rounded-lg border border-slate-200 px-3 py-1.5 text-[11px] font-semibold text-slate-400 dark:border-zinc-700 dark:text-zinc-500">
-                    Access CV (endpoint pending)
+                  <button
+                    type="button"
+                    data-testid="cms-cv-access"
+                    onClick={openCv}
+                    disabled={!selected.resumeMediaId || busy}
+                    className="mt-2 rounded-lg border border-slate-200 px-3 py-1.5 text-[11px] font-semibold text-indigo-600 hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-700 dark:text-indigo-300 dark:hover:bg-indigo-500/10"
+                  >
+                    {busy ? 'Working…' : 'Access CV'}
                   </button>
                 </div>
               ) : null}
@@ -179,6 +241,7 @@ export default function CmsInbox({ kind, title, description, statuses, isApplica
               <div className="flex flex-wrap gap-2">
                 <button type="button" data-testid="cms-inbox-save" disabled={busy} onClick={save} className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">Save update</button>
                 <button type="button" onClick={() => setConfirmClear(true)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 dark:border-zinc-700 dark:text-zinc-300">Clear note</button>
+                <button type="button" data-testid="cms-inbox-delete" onClick={() => setConfirmDelete(true)} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-900/60 dark:text-rose-300 dark:hover:bg-rose-950/30">Delete record</button>
               </div>
             </div>
           </aside>
@@ -192,6 +255,14 @@ export default function CmsInbox({ kind, title, description, statuses, isApplica
           tone="secondary"
           onCancel={() => setConfirmClear(false)}
           onConfirm={() => { setNote(''); setConfirmClear(false); }}
+        />
+      ) : null}
+      {confirmDelete ? (
+        <ConfirmModal
+          message="Delete this inbox record? The record is removed from the active inbox. CV deletion is handled separately from the CV action when needed."
+          confirmLabel={busy ? 'Deleting…' : 'Delete record'}
+          onCancel={() => setConfirmDelete(false)}
+          onConfirm={removeRecord}
         />
       ) : null}
     </div>
