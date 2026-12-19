@@ -332,7 +332,7 @@ export default function SettingsPage() {
                 </label>
                 <div className="mt-1.5 flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
                   <span>{user?.email || '—'}</span>
-                  {user?.isEmailVerified ? (
+                  {user?.emailVerified ? (
                     <span className="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
                       ✓ Verified
                     </span>

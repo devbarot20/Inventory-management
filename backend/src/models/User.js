@@ -91,10 +91,6 @@ userSchema.pre('save', async function hashPassword() {
   this.password = await bcrypt.hash(this.password, salt);
 });
 
-userSchema.virtual('isEmailVerified').get(function isEmailVerified() {
-  return !this.emailVerificationRequired || Boolean(this.emailVerifiedAt);
-});
-
 userSchema.methods.comparePassword = async function comparePassword(candidatePassword) {
   if (!this.password) {
     throw new Error('Password hash not loaded on user model instance');

@@ -30,7 +30,8 @@ async function sendVerificationEmail(user) {
 }
 
 async function resendVerification(user) {
-  if (user.isEmailVerified) return { alreadyVerified: true };
+  const emailVerified = !user.emailVerificationRequired || Boolean(user.emailVerifiedAt);
+  if (emailVerified) return { alreadyVerified: true };
   await sendVerificationEmail(user);
   return { alreadyVerified: false };
 }

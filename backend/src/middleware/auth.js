@@ -38,7 +38,8 @@ async function authenticate(req, res, next) {
 function authenticateVerified(req, res, next) {
   authenticate(req, res, (err) => {
     if (err) return next(err);
-    if (!req.user.isEmailVerified) {
+    const emailVerified = !req.user.emailVerificationRequired || Boolean(req.user.emailVerifiedAt);
+    if (!emailVerified) {
       return next(
         ApiError.forbidden('Please verify your email address to use this feature.', {
           code: 'EMAIL_NOT_VERIFIED',
