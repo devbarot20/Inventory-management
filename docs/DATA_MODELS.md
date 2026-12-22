@@ -104,6 +104,7 @@ Per-SKU result within a run. Index: unique `{ forecastRun, sku }`, `{ saleEvent,
 | `unitsAvailable`              | Number   | stock compared against                              |
 | `riskLevel`                   | String   | `low` \| `medium` \| `high` \| `null`               |
 | `expectedRunOutTime`          | Date     | run-out time in the high case (`null` if none)      |
+| `riskReason`                  | String   | nullable human-readable reason (e.g. high demand exceeds stock) |
 | `baselineDailyUnits`          | Number   | baseline used                                       |
 | `upliftRatio`                 | Number   | uplift applied                                      |
 | `similarSalesUsed`            | Number   | number of similar past sales                        |
@@ -124,3 +125,17 @@ Post-sale results. Index: unique `{ saleEvent, sku }`, `{ sku }`.
 
 Aggregate measures (MAE, bias, WAPE) are computed per sale from these rows in Section 9.
 
+
+
+## CMS / Public Form Models (Revision 3)
+
+CMS collections (Mongoose): `Page`, `Service`, `BlogPost`, `CaseStudy`, `JobPosting`, `FaqGroup`, `Testimonial`, `Client`, `LegalDocument`, `HomePage`, `SiteSettings`, `MediaAsset`, `ContactEnquiry`, `JobApplication`, `PublicFormEvent`.
+
+Key conventions:
+- Public-readable content uses publish workflow/status and safe slugs; public APIs return published/safe fields only.
+- `ContactEnquiry` stores contact form submissions (name/email/subject/message/status/notification status/timestamps). Public response does not expose internal record.
+- `JobApplication` stores application metadata and **private CV metadata** (`cvOriginalName`, `cvMimeType`, `cvSizeBytes`, private storage key/provider/status, etc.). No public CV URL/ID is stored for public access.
+- `PublicFormEvent` records public form/CV audit events without storing a fake admin identity (used for public-form audit trail).
+- `User` includes plan/role/auth verification fields; canonical email-verification flag is `emailVerified` (virtual/derived from verified state).
+
+See `backend/src/models/*.js` for authoritative field-level schemas.

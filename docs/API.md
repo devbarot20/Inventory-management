@@ -2,7 +2,7 @@
 
 Base URL: `http://localhost:5001/api`
 
-All responses are JSON.
+All responses are JSON. This reference summarizes the implemented routes; when in doubt, route/controller code is the source of truth.
 
 ## Error Handling
 
@@ -43,6 +43,10 @@ Standard HTTP status codes used:
 - `500 Internal Server Error`: Unexpected server exception
 
 ---
+
+## Rate limiting
+
+Global API limiter is applied to both `/api/*` and root-mounted compatibility paths (for example `/health` and `/api/health`). Additional stricter limiters apply to auth, admin, and public form endpoints.
 
 ## Health
 
@@ -436,3 +440,84 @@ Retrieves a specific historical forecast run by run ID.
 ### `GET /api/forecast/runs/:saleEventId`
 
 Lists previous forecast runs for a sale event.
+
+
+---
+
+## Public CMS (read-only, published content only)
+
+These endpoints require no authentication and return published records only. Draft/archived content is never returned.
+
+- `GET /api/site/settings` — published site settings (safe public fields only).
+- `GET /api/home` — published home page payload.
+- `GET /api/pages/:slug` — published CMS page by slug.
+- `GET /api/services` — published services list (`page`, `limit`).
+- `GET /api/services/:slug` — published service detail.
+- `GET /api/blog` — published blog posts (`page`, `limit`, optional filters supported by API).
+- `GET /api/blog/:slug` — published blog post detail.
+- `GET /api/case-studies` — published case studies.
+- `GET /api/case-studies/:slug` — published case study detail.
+- `GET /api/careers` — published open job postings.
+- `GET /api/careers/:slug` — published job detail.
+- `GET /api/faqs` — published FAQ groups/items.
+- `GET /api/testimonials` — published testimonials.
+- `GET /api/clients` — published client logos/entries.
+- `GET /api/legal/:type` — published legal document (`privacy` or `terms`).
+
+Preview content is never exposed by public CMS routes.
+
+## Public forms (unauthenticated, rate-limited)
+
+- `POST /api/contact/enquiries` — submits a contact enquiry.
+  - JSON body: `name`, `email`, `subject?`, `message`, plus anti-abuse fields (`website` honeypot, `startedAt` timing token).
+  - Validation/rate limits apply; spam/timing checks reject abusive submissions.
+  - On success: `201` with minimal response `{ ok: true, message }`. No internal IDs/PII/status metadata returned.
+  - Persistence is authoritative; notification delivery is best-effort after save.
+
+- `POST /api/careers/:slug/applications` — submits a job application (multipart form).
+  - Fields: `name`, `email`, `phone?`, `portfolio?`, `message?`, anti-abuse fields (`website`, `startedAt`), and `resumeFile`.
+  - `resumeFile` is required. Allowed CV types: PDF/DOCX only; max 10 MB; extension/MIME/signature validation enforced.
+  - CV is stored privately (Cloudinary private/raw). Public responses never include CV URLs, public IDs, or file metadata.
+  - On success: `201` with minimal response `{ ok: true, message }`.
+  - Persistence is authoritative; notification delivery is best-effort after save.
+
+## Admin CMS (admin-only)
+
+All `/api/admin/cms/*` endpoints require authenticated admin role.
+
+Resource endpoints (same pattern for supported CMS resources such as pages, services, blog-posts, case-studies, job-postings, faq-groups, testimonials, clients, legal-documents, home-page, site-settings):
+- `GET /api/admin/cms/:resource` — list (includes draft/archived; supports pagination/filter params where implemented).
+- `GET /api/admin/cms/:resource/:id` — detail.
+- `POST /api/admin/cms/:resource` — create.
+- `PATCH /api/admin/cms/:resource/:id` — update.
+- `DELETE /api/admin/cms/:resource/:id` — delete (resource rules apply).
+
+Publishing/preview workflow:
+- `POST /api/admin/cms/:resource/:id/publish`
+- `POST /api/admin/cms/:resource/:id/unpublish`
+- `POST /api/admin/cms/:resource/:id/archive`
+- `POST /api/admin/cms/:resource/:id/restore`
+- `POST /api/admin/cms/:resource/:id/preview-token` — issues short-lived, scoped preview token for admin preview flow.
+- `POST /api/admin/cms/preview/exchange` — exchanges preview token for a server-side preview session; token is single-use and not a public credential.
+
+Submissions/media:
+- `GET /api/admin/cms/enquiries`, `PATCH /api/admin/cms/enquiries/:id`, `DELETE /api/admin/cms/enquiries/:id`
+- `GET /api/admin/cms/applications`, `PATCH /api/admin/cms/applications/:id`, `DELETE /api/admin/cms/applications/:id`
+- `GET /api/admin/cms/applications/:id/cv/access` — audited, short-lived admin-only CV access response (`no-store`); no public CV URL is exposed.
+- `DELETE /api/admin/cms/applications/:id/cv` — audited CV deletion.
+- `POST /api/admin/cms/media` — admin media upload (implemented content types; CVs remain application-only private flow).
+
+## Billing / plans (current implementation)
+
+- Plans: `starter` (₹0/month), `growth` (₹999/month), `scale` (₹2,499/month). Limits/features are enforced by plan ID; see `backend/src/config/plans.js`.
+- Prices are in INR and exclusive of applicable GST.
+- `POST /api/billing/create-checkout-session` (auth): creates Stripe Checkout session when Stripe is configured; simulated mode only in non-production when Stripe is not configured.
+- `POST /api/billing/create-portal-session` (auth): creates billing portal session when configured.
+- `POST /api/billing/webhook` (Stripe signature verified): handles subscription lifecycle events.
+- Current pricing-page status notice remains: "Payments are not connected yet, so plan changes are free while the project is in development." Do not treat as live payment status without deployment verification.
+
+## CV/privacy notes
+
+- CV files are private application records. They are never returned by public APIs and must not be exposed via public URLs.
+- Admin CV access is authenticated, audited, and returns short-lived access metadata only.
+- Public form responses and logs must not contain CV bytes, signed URLs, or secrets.
