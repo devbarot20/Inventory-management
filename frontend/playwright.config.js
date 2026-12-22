@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './e2e',
+  testIgnore: ['**/real-*.spec.js'],
   timeout: 45000,
   expect: {
     timeout: 10000,

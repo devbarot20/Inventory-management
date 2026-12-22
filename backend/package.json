@@ -18,7 +18,8 @@
     "seed": "node scripts/seed.js",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "start:e2e": "node scripts/startE2EServer.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
