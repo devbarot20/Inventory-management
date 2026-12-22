@@ -76,12 +76,12 @@ async function createCheckoutSession({ user, planKey, successUrl, cancelUrl }) {
       line_items: [
         {
           price_data: {
-            currency: 'usd',
+            currency: 'inr',
             product_data: {
               name: `ForecastIQ ${plan.name} Plan`,
               description: `Up to ${plan.maxProducts === Infinity ? 'Unlimited' : plan.maxProducts} products & ${plan.maxCampaigns === Infinity ? 'Unlimited' : plan.maxCampaigns} flash campaigns`,
             },
-            unit_amount: plan.priceUsd * 100, // Cents
+            unit_amount: plan.priceInr * 100, // INR paise (smallest unit)
             recurring: { interval: 'month' },
           },
           quantity: 1,

@@ -512,7 +512,7 @@ export default function SettingsPage() {
                         : 'border border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-300'
                     }`}
                   >
-                    Growth ($29)
+                    Growth (₹999)
                   </button>
                   <button
                     type="button"
@@ -524,7 +524,7 @@ export default function SettingsPage() {
                         : 'border border-indigo-600 bg-indigo-600 text-white hover:bg-indigo-700'
                     }`}
                   >
-                    Scale ($79)
+                    Scale (₹2,499)
                   </button>
                   <button
                     type="button"

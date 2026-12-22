@@ -9,14 +9,14 @@ const PLANS = [
   {
     id: 'starter',
     name: 'Starter',
-    price: 'Free',
-    note: 'For trying the platform',
+    price: '₹0',
+    note: 'per month',
     features: ['Up to 25 products', 'Up to 3 flash-sale campaigns', 'Three-scenario forecasts', 'Stockout risk and accuracy reports'],
   },
   {
     id: 'growth',
     name: 'Growth',
-    price: '$29',
+    price: '₹999',
     note: 'per month',
     featured: true,
     features: ['Up to 250 products', 'Up to 25 flash-sale campaigns', 'CSV bulk import', 'Everything in Starter'],
@@ -24,7 +24,7 @@ const PLANS = [
   {
     id: 'scale',
     name: 'Scale',
-    price: '$99',
+    price: '₹2,499',
     note: 'per month',
     features: ['Unlimited products', 'Unlimited campaigns', 'CSV bulk import', 'Everything in Growth'],
   },
@@ -143,6 +143,9 @@ export default function PricingPage() {
           })}
         </div>
         <p className="mt-10 text-center text-base text-slate-500 dark:text-zinc-500">
+          Prices in INR. Exclusive of applicable GST.
+        </p>
+        <p className="mt-2 text-center text-base text-slate-500 dark:text-zinc-500">
           Limits are enforced by the app. Payments are not connected yet, so plan changes are free while the project is in development.
         </p>
       </section>
