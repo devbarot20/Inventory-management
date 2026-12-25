@@ -72,8 +72,12 @@ async function start() {
   });
 }
 
-start().catch((err) => {
-  const safeMessage = redactMongoUri(err && err.message ? err.message : String(err));
-  console.error(`Fatal startup error: ${safeMessage}`);
-  process.exit(1);
-});
+if (require.main === module) {
+  start().catch((err) => {
+    const safeMessage = redactMongoUri(err && err.message ? err.message : String(err));
+    console.error(`Fatal startup error: ${safeMessage}`);
+    process.exit(1);
+  });
+}
+
+module.exports = { start, shutdown };
