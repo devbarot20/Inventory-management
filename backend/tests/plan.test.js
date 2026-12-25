@@ -172,6 +172,73 @@ describe('Password reset', () => {
       .send({ token: 'x'.repeat(64), password: 'newpassword1' });
     expect(res.status).toBe(400);
   });
+
+  it('invalidates existing sessions after a completed password reset while preserving one-time links', async () => {
+    const signup = await request(app).post('/api/auth/register').send({
+      name: 'Session User',
+      email: 'session@shop.com',
+      password: 'oldpassword',
+    });
+    expect(signup.status).toBe(201);
+    const oldToken = signup.body.token;
+    const before = await User.findOne({ email: 'session@shop.com' }).select('+authVersion');
+    expect(before.authVersion || 0).toBe(0);
+    const preResetMe = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${oldToken}`);
+    expect(preResetMe.status).toBe(200);
+
+    await request(app).post('/api/auth/forgot-password').send({ email: 'session@shop.com' });
+    const token = new URL(sent.url).searchParams.get('token');
+
+    const reset = await request(app)
+      .post('/api/auth/reset-password')
+      .send({ token, password: 'brandnewpassword' });
+    expect(reset.status).toBe(200);
+
+    const after = await User.findOne({ email: 'session@shop.com' }).select('+authVersion');
+    expect(after.authVersion).toBe((before.authVersion || 0) + 1);
+
+    const staleMe = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${oldToken}`);
+    expect(staleMe.status).toBe(401);
+
+    const reuse = await request(app)
+      .post('/api/auth/reset-password')
+      .send({ token, password: 'anotherpassword' });
+    expect(reuse.status).toBe(400);
+
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'session@shop.com', password: 'brandnewpassword' });
+    expect(login.status).toBe(200);
+    const freshMe = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${login.body.token}`);
+    expect(freshMe.status).toBe(200);
+  });
+
+  it('does not invalidate existing sessions when the reset token is invalid', async () => {
+    const signup = await request(app).post('/api/auth/register').send({
+      name: 'Invalid Reset User',
+      email: 'invalidreset@shop.com',
+      password: 'oldpassword',
+    });
+    expect(signup.status).toBe(201);
+
+    const bad = await request(app)
+      .post('/api/auth/reset-password')
+      .send({ token: 'x'.repeat(64), password: 'brandnewpassword' });
+    expect(bad.status).toBe(400);
+
+    const after = await User.findOne({ email: 'invalidreset@shop.com' }).select('+authVersion');
+    expect(after.authVersion || 0).toBe(0);
+    const me = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${signup.body.token}`);
+    expect(me.status).toBe(200);
+  });
 });
 
 describe('Email verification', () => {
@@ -261,7 +328,7 @@ describe('Email verification', () => {
     expect(good.status).toBe(200);
   });
 
-  it('treats a completed password reset as proof of email ownership', async () => {
+  it('treats a completed password reset as proof of email ownership and invalidates old sessions', async () => {
     const { token } = await signUp('forgot@shop.com');
     await request(app).post('/api/auth/forgot-password').send({ email: 'forgot@shop.com' });
     const resetMail = emails[emails.length - 1];
@@ -269,9 +336,19 @@ describe('Email verification', () => {
       .post('/api/auth/reset-password')
       .send({ token: tokenFrom(resetMail.url), password: 'brandnewpass' });
 
-    const ok = await request(app)
+    const stale = await request(app)
       .get('/api/products')
       .set({ Authorization: `Bearer ${token}` });
+    expect(stale.status).toBe(401);
+
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'forgot@shop.com', password: 'brandnewpass' });
+    expect(login.status).toBe(200);
+    expect(login.body.user.emailVerified).toBe(true);
+    const ok = await request(app)
+      .get('/api/products')
+      .set({ Authorization: `Bearer ${login.body.token}` });
     expect(ok.status).toBe(200);
   });
 

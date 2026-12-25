@@ -128,7 +128,7 @@ async function updateProfile(userId, { name, notificationPreferences, currency }
 }
 
 async function changePassword(userId, currentPassword, newPassword) {
-  const user = await User.findById(userId).select('+password');
+  const user = await User.findById(userId).select('+password +authVersion');
   if (!user) {
     throw ApiError.notFound('User not found');
   }
@@ -139,6 +139,8 @@ async function changePassword(userId, currentPassword, newPassword) {
   }
 
   user.password = newPassword;
+  // Invalidate all previously issued JWTs; the next login signs the new version.
+  user.authVersion = (user.authVersion || 0) + 1;
   await user.save();
 
   return { message: 'Password changed successfully' };
@@ -169,7 +171,7 @@ async function resetPassword(token, password) {
   const user = await User.findOne({
     resetTokenHash: hashToken(token),
     resetTokenExpires: { $gt: new Date() },
-  }).select('+resetTokenHash +resetTokenExpires');
+  }).select('+resetTokenHash +resetTokenExpires +authVersion');
   if (!user) {
     throw ApiError.badRequest('This reset link is invalid or has expired. Request a new one.');
   }
@@ -180,6 +182,8 @@ async function resetPassword(token, password) {
   }
   user.resetTokenHash = undefined;
   user.resetTokenExpires = undefined;
+  // Invalidate all previously issued JWTs when the password is reset.
+  user.authVersion = (user.authVersion || 0) + 1;
   await user.save();
 }
 

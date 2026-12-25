@@ -318,5 +318,59 @@ describe('Auth API and Authorization', () => {
       expect(changeRes.status).toBe(400);
       expect(changeRes.body.error.message).toMatch(/Current password is incorrect/i);
     });
+
+    it('invalidates existing sessions after a password change and issues a matching token on login', async () => {
+      const before = await User.findById(userId).select('+authVersion');
+      expect(before.authVersion || 0).toBe(0);
+      const preChangeMe = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${token}`);
+      expect(preChangeMe.status).toBe(200);
+
+      const changeRes = await request(app)
+        .post('/api/auth/change-password')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          currentPassword: 'password123',
+          newPassword: 'newsecurepassword99',
+        });
+      expect(changeRes.status).toBe(200);
+
+      const after = await User.findById(userId).select('+authVersion');
+      expect(after.authVersion).toBe((before.authVersion || 0) + 1);
+
+      const staleMe = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${token}`);
+      expect(staleMe.status).toBe(401);
+
+      const loginRes = await request(app).post('/api/auth/login').send({
+        email: 'john@example.com',
+        password: 'newsecurepassword99',
+      });
+      expect(loginRes.status).toBe(200);
+      const freshMe = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${loginRes.body.token}`);
+      expect(freshMe.status).toBe(200);
+    });
+
+    it('does not increment authVersion when the current password is incorrect', async () => {
+      const changeRes = await request(app)
+        .post('/api/auth/change-password')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          currentPassword: 'wrongpassword',
+          newPassword: 'newsecurepassword99',
+        });
+      expect(changeRes.status).toBe(400);
+
+      const after = await User.findById(userId).select('+authVersion');
+      expect(after.authVersion || 0).toBe(0);
+      const me = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${token}`);
+      expect(me.status).toBe(200);
+    });
   });
 });
