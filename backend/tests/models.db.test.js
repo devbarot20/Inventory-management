@@ -14,8 +14,11 @@ afterAll(stopTestDB);
 const DUPLICATE_KEY = 11000;
 
 describe('indexes', () => {
-  it('creates sku and date indexes on SalesHistory and StockSnapshot', async () => {
+  it('declares sku and date indexes on SalesHistory and StockSnapshot', async () => {
     for (const Model of [SalesHistory, StockSnapshot]) {
+      // Index creation is explicit (not automatic startup syncIndexes). Create declared
+      // indexes safely, then verify the schema declarations are present.
+      await Model.createIndexes();
       const indexes = await Model.collection.indexes();
       const keys = indexes.map((i) => JSON.stringify(i.key));
       expect(keys).toContain(JSON.stringify({ createdBy: 1, sku: 1, date: 1 }));
