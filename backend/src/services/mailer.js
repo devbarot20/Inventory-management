@@ -11,12 +11,13 @@ const NOTIFICATION_RECIPIENT = 'forecastiq.team@gmail.com';
 
 /**
  * Sends a transactional email through Resend when RESEND_API_KEY is set.
- * Otherwise the message is printed to the server log so development works without email setup.
+ * Otherwise delivery is skipped with a fixed log marker: never log the recipient,
+ * subject or body, which may contain password reset or verification tokens.
  */
 async function sendMail({ to, subject, text }) {
   if (!env.resendApiKey) {
     if (!env.isTest) {
-      console.log(`[mail:dev] To: ${to}\nSubject: ${subject}\n${text}`);
+      console.log('[mail:dev] email delivery skipped: RESEND_API_KEY is not configured');
     }
     return { delivered: false };
   }
@@ -38,7 +39,7 @@ async function sendMail({ to, subject, text }) {
 /**
  * Notification wrapper for CMS form submissions. Delivery is best-effort:
  * callers persist first and never roll back a record when this fails.
- * Unlike sendMail(), a missing key produces no PII-bearing dev console log.
+ * Unlike sendMail(), a missing key produces no dev console log at all.
  */
 async function sendNotification({ subject, text }) {
   if (!env.resendApiKey) {
@@ -48,7 +49,7 @@ async function sendNotification({ subject, text }) {
   try {
     const result = await sendMail({ to: NOTIFICATION_RECIPIENT, subject, text });
     return { configured: true, ok: Boolean(result.delivered) };
-  } catch (err) {
+  } catch {
     // Never log the payload, provider error text, API key or any signed URL:
     // provider messages can echo credentials. Log a fixed marker only.
     if (!env.isTest) {

@@ -24,8 +24,11 @@ async function sendVerificationEmail(user) {
       user.name,
       `${env.appUrl}/verify-email?token=${token}`,
     );
-  } catch (err) {
-    console.error(`Verification email failed: ${err.message}`);
+  } catch {
+    // Delivery is best-effort; never log provider errors, which can echo tokens or URLs.
+    if (!env.isTest) {
+      console.error('[mail:auth] verification email delivery failed (details withheld)');
+    }
   }
 }
 
@@ -154,8 +157,11 @@ async function requestPasswordReset(email) {
   const resetUrl = `${env.appUrl}/reset-password?token=${token}`;
   try {
     await mailer.sendPasswordReset(user.email, user.name, resetUrl);
-  } catch (err) {
-    console.error(`Password reset email failed: ${err.message}`);
+  } catch {
+    // Delivery is best-effort; never log provider errors, which can echo tokens or URLs.
+    if (!env.isTest) {
+      console.error('[mail:auth] password reset email delivery failed (details withheld)');
+    }
   }
 }
 
