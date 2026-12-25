@@ -21,6 +21,10 @@ function ResetForm() {
       setStatus({ type: 'error', text: 'Passwords do not match.' });
       return;
     }
+    if (password.length < 8) {
+      setStatus({ type: 'error', text: 'Password must be at least 8 characters long.' });
+      return;
+    }
     setBusy(true);
     setStatus({ type: null, text: '' });
     try {
@@ -61,10 +65,11 @@ function ResetForm() {
     <form onSubmit={submit}>
       {status.type === 'error' && <p className="mb-4 rounded-xl bg-red-50 p-4 text-base font-semibold text-red-700 dark:bg-red-500/10 dark:text-red-300">{status.text}</p>}
       <label className="block text-base font-semibold text-slate-700 dark:text-zinc-300">New password
-        <input type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} className={input} autoComplete="new-password" />
+        <input type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} className={input} autoComplete="new-password" />
       </label>
+      <p className="mt-2 text-sm text-slate-500 dark:text-zinc-400">Use at least 8 characters.</p>
       <label className="mt-5 block text-base font-semibold text-slate-700 dark:text-zinc-300">Confirm password
-        <input type="password" required minLength={6} value={confirm} onChange={(e) => setConfirm(e.target.value)} className={input} autoComplete="new-password" />
+        <input type="password" required minLength={8} value={confirm} onChange={(e) => setConfirm(e.target.value)} className={input} autoComplete="new-password" />
       </label>
       <button type="submit" disabled={busy} className="mt-7 w-full rounded-xl bg-indigo-600 px-6 py-3.5 text-lg font-bold text-white transition hover:bg-indigo-700 disabled:opacity-60">
         {busy ? 'Saving…' : 'Set new password'}

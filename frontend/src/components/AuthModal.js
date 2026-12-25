@@ -35,6 +35,10 @@ function AuthModalDialog({ initialMode }) {
         });
         setNotice(res.message);
       } else if (isRegister) {
+        if (formData.password.length < 8) {
+          setAuthError('Password must be at least 8 characters long.');
+          return;
+        }
         const payload = {
           name: formData.name,
           email: formData.email,
@@ -150,10 +154,16 @@ function AuthModalDialog({ initialMode }) {
             <input
               type="password"
               required
+              minLength={isRegister ? 8 : undefined}
               value={formData.password}
               onChange={(e) => setFormData({ ...formData, password: e.target.value })}
               className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
             />
+            {isRegister && (
+              <p className="mt-1 text-[11px] text-slate-500 dark:text-zinc-400">
+                At least 8 characters
+              </p>
+            )}
           </div>
           )}
 

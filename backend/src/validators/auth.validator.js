@@ -1,7 +1,6 @@
 'use strict';
 
 const { z } = require('zod');
-const { PLAN_IDS } = require('../config/plans');
 
 const registerSchema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(100, 'Name cannot exceed 100 characters'),
@@ -13,7 +12,7 @@ const registerSchema = z.object({
     .toLowerCase(),
   password: z
     .string()
-    .min(6, 'Password must be at least 6 characters long')
+    .min(8, 'Password must be at least 8 characters long')
     .max(128, 'Password cannot exceed 128 characters'),
 });
 
@@ -32,7 +31,7 @@ const resetPasswordSchema = z.object({
   token: z.string().min(20, 'Reset token is invalid'),
   password: z
     .string()
-    .min(6, 'Password must be at least 6 characters long')
+    .min(8, 'Password must be at least 8 characters long')
     .max(128, 'Password cannot exceed 128 characters'),
 });
 
@@ -59,7 +58,7 @@ const changePasswordSchema = z.object({
   currentPassword: z.string().min(1, 'Current password is required'),
   newPassword: z
     .string()
-    .min(6, 'New password must be at least 6 characters long')
+    .min(8, 'New password must be at least 8 characters long')
     .max(128, 'New password cannot exceed 128 characters'),
 });
 
