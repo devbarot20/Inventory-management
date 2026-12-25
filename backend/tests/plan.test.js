@@ -105,6 +105,43 @@ describe('Subscription plans', () => {
       .send({ type: 'products', csvText: 'sku,name\nA-1,Alpha' });
     expect(allowed.status).not.toBe(403);
   });
+
+  it('enforces starter SKU capacity for stock stubs but allows existing SKUs', async () => {
+    await Product.insertMany(
+      Array.from({ length: 25 }, (_, i) => ({ sku: `SKU-${i}`, name: `P${i}`, createdBy: userId })),
+    );
+    const blocked = await request(app)
+      .post('/api/stock')
+      .set(auth())
+      .send({ sku: 'NEW-STUB', date: '2026-11-01', unitsAvailable: 10 });
+    expect(blocked.status).toBe(403);
+    expect(blocked.body.error.details.code).toBe('PLAN_LIMIT');
+    expect(await Product.exists({ sku: 'NEW-STUB', createdBy: userId })).toBeNull();
+
+    const existing = await request(app)
+      .post('/api/stock')
+      .set(auth())
+      .send({ sku: 'SKU-0', date: '2026-11-01', unitsAvailable: 10 });
+    expect([200, 201]).toContain(existing.status);
+  });
+
+  it('blocks variant matrix creation that would exceed starter SKU capacity', async () => {
+    await Product.insertMany(
+      Array.from({ length: 25 }, (_, i) => ({ sku: `SKU-${i}`, name: `P${i}`, createdBy: userId })),
+    );
+    const blocked = await request(app)
+      .post('/api/products/variants/matrix')
+      .set(auth())
+      .send({
+        baseName: 'Essential Hoodie',
+        baseSkuPrefix: 'HD-ESS',
+        sizes: ['S', 'M'],
+        colors: ['Black'],
+      });
+    expect(blocked.status).toBe(403);
+    expect(blocked.body.error.details.code).toBe('PLAN_LIMIT');
+    expect(await Product.countDocuments({ createdBy: userId })).toBe(25);
+  });
 });
 
 describe('Password reset', () => {
