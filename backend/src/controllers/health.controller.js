@@ -1,18 +1,22 @@
 'use strict';
 
 const env = require('../config/env');
-const { getDBState } = require('../config/db');
+const { isDBConnected, getDBState } = require('../config/db');
 
 /**
  * GET /api/health
- * Liveness check used by the frontend home page. Also reports the database connection state.
+ * Readiness/liveness probe that reports database availability.
+ * Returns 200 only when MongoDB is connected; otherwise 503 with a safe status.
  */
 function getHealth(req, res) {
-  res.status(200).json({
-    status: 'ok',
+  const database = getDBState();
+  const connected = isDBConnected();
+
+  res.status(connected ? 200 : 503).json({
+    status: connected ? 'ok' : 'unavailable',
     service: 'inventory-forecaster-api',
     environment: env.nodeEnv,
-    database: getDBState(),
+    database,
     uptimeSeconds: Math.round(process.uptime()),
     timestamp: new Date().toISOString(),
   });
