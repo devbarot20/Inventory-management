@@ -22,12 +22,6 @@ async function assertProductCapacity(owner, skusToCreateCount) {
   }
 }
 
-async function assertCanCreateSku(owner, sku) {
-  const existing = await Product.findOne({ sku, createdBy: owner }).select('_id').lean();
-  if (existing) return;
-  await assertProductCapacity(owner, 1);
-}
-
 async function listProducts({ search, category } = {}, userId) {
   const owner = toOwnerId(userId);
   const query = { createdBy: owner };
