@@ -8,6 +8,7 @@ import Card from '@/components/ui/Card';
 import { useAuth } from '@/context/AuthContext';
 import { apiFetch } from '@/lib/api';
 import { CURRENCIES } from '@/lib/currency';
+import { getPlanQuotas } from '@/lib/planQuotas.mjs';
 
 export default function SettingsPage() {
   const { user, refreshUser } = useAuth();
@@ -242,19 +243,22 @@ export default function SettingsPage() {
     }
   };
 
-  const planInfo = usage?.plan;
-  const currentUsage = usage?.usage || { products: 0, campaigns: 0 };
-  const maxProducts = planInfo?.limits?.products ?? 25;
-  const maxCampaigns = planInfo?.limits?.campaigns ?? 3;
-  const productsUnlimited = maxProducts === null;
-  const campaignsUnlimited = maxCampaigns === null;
-
-  const productPct = productsUnlimited
-    ? 0
-    : Math.min(100, Math.round((currentUsage.products / maxProducts) * 100));
-  const campaignPct = campaignsUnlimited
-    ? 0
-    : Math.min(100, Math.round((currentUsage.campaigns / maxCampaigns) * 100));
+  const {
+    usedProducts,
+    usedCampaigns,
+    maxProducts,
+    maxCampaigns,
+    productsUnlimited,
+    campaignsUnlimited,
+    productsLimitKnown,
+    campaignsLimitKnown,
+    productPct,
+    campaignPct,
+    productQuotaLabel,
+    campaignQuotaLabel,
+    productRemainingLabel,
+    campaignRemainingLabel,
+  } = getPlanQuotas(usage?.plan, usage?.usage);
 
   return (
     <AuthGuard moduleName="Account Settings">
@@ -545,7 +549,7 @@ export default function SettingsPage() {
                   <div className="flex items-center justify-between text-sm">
                     <span className="font-bold text-slate-700 dark:text-zinc-300">Catalogue Products</span>
                     <span className="font-mono font-extrabold text-slate-900 dark:text-white">
-                      {currentUsage.products} / {productsUnlimited ? 'Unlimited' : maxProducts}
+                      {productQuotaLabel}
                     </span>
                   </div>
                   <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-zinc-700">
@@ -561,9 +565,7 @@ export default function SettingsPage() {
                     />
                   </div>
                   <p className="mt-2 text-xs text-slate-500 dark:text-zinc-400">
-                    {productsUnlimited
-                      ? 'No SKU catalog limits on this tier.'
-                      : `${maxProducts - currentUsage.products} product slots remaining.`}
+                    {productRemainingLabel}
                   </p>
                 </div>
 
@@ -572,7 +574,7 @@ export default function SettingsPage() {
                   <div className="flex items-center justify-between text-sm">
                     <span className="font-bold text-slate-700 dark:text-zinc-300">Flash Campaigns</span>
                     <span className="font-mono font-extrabold text-slate-900 dark:text-white">
-                      {currentUsage.campaigns} / {campaignsUnlimited ? 'Unlimited' : maxCampaigns}
+                      {campaignQuotaLabel}
                     </span>
                   </div>
                   <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-zinc-700">
@@ -588,9 +590,7 @@ export default function SettingsPage() {
                     />
                   </div>
                   <p className="mt-2 text-xs text-slate-500 dark:text-zinc-400">
-                    {campaignsUnlimited
-                      ? 'Unlimited concurrent flash campaigns.'
-                      : `${maxCampaigns - currentUsage.campaigns} campaign slots remaining.`}
+                    {campaignRemainingLabel}
                   </p>
                 </div>
               </div>
