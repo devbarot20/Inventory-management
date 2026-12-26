@@ -68,7 +68,14 @@ export default function PricingPage() {
       if (res.url && !res.simulated) {
         window.location.assign(res.url);
       } else {
-        setMessage({ type: 'ok', text: `You are now on the ${plan.name} plan.` });
+        setMessage({
+          type: 'ok',
+          text:
+            res?.message ||
+            (res?.simulated
+              ? `Development mode: ${plan.name} plan activated without payment (payments are not connected).`
+              : `You are now on the ${plan.name} plan.`),
+        });
       }
     } catch (e) {
       setMessage({ type: 'error', text: e.message || 'Could not change plan.' });

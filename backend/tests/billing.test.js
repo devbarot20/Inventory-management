@@ -29,32 +29,55 @@ describe('Stripe Billing & Subscription API', () => {
   });
 
   describe('POST /api/billing/create-checkout-session', () => {
-    it('creates a checkout session for Growth plan upgrade', async () => {
+    it('simulates a Growth plan upgrade in non-production when Stripe is not configured', async () => {
       const res = await request(app)
         .post('/api/billing/create-checkout-session')
         .set('Authorization', `Bearer ${token}`)
         .send({ planKey: 'growth' });
 
       expect(res.status).toBe(200);
-      expect(res.body.url).toBeDefined();
-      expect(res.body.sessionId).toBeDefined();
+      expect(res.body.simulated).toBe(true);
+      expect(res.body.paymentConnected).toBe(false);
+      expect(res.body.url).toContain('mode=dev-simulated');
+      expect(res.body.url).not.toContain('payment=success');
+      expect(res.body.message).toMatch(/development mode/i);
+      expect(res.body.message).toMatch(/without payment/i);
 
-      // In simulated mode, user is upgraded to Growth
       const updatedUser = await User.findById(user.id);
       expect(updatedUser.plan).toBe('growth');
     });
 
-    it('creates a checkout session for Scale plan upgrade', async () => {
+    it('simulates a Scale plan upgrade in non-production when Stripe is not configured', async () => {
       const res = await request(app)
         .post('/api/billing/create-checkout-session')
         .set('Authorization', `Bearer ${token}`)
         .send({ planKey: 'scale' });
 
       expect(res.status).toBe(200);
-      expect(res.body.url).toBeDefined();
+      expect(res.body.simulated).toBe(true);
+      expect(res.body.paymentConnected).toBe(false);
+      expect(res.body.url).toContain('mode=dev-simulated');
 
       const updatedUser = await User.findById(user.id);
       expect(updatedUser.plan).toBe('scale');
+    });
+
+    it('does not simulate paid upgrades in production when Stripe is not configured', async () => {
+      const env = require('../src/config/env');
+      const original = env.isProduction;
+      env.isProduction = true;
+      try {
+        const res = await request(app)
+          .post('/api/billing/create-checkout-session')
+          .set('Authorization', `Bearer ${token}`)
+          .send({ planKey: 'growth' });
+        expect(res.status).toBe(400);
+        expect(res.body.error.message).toMatch(/billing provider is not configured/i);
+        const unchanged = await User.findById(user.id);
+        expect(unchanged.plan).toBe('starter');
+      } finally {
+        env.isProduction = original;
+      }
     });
 
     it('downgrades to starter plan directly without checkout redirect', async () => {
@@ -100,35 +123,29 @@ describe('Stripe Billing & Subscription API', () => {
   });
 
   describe('POST /api/billing/webhook', () => {
-    it('handles checkout.session.completed and activates plan', async () => {
+    it('rejects unverified webhook events when Stripe billing is not configured and does not mutate plan', async () => {
       const webhookPayload = {
         type: 'checkout.session.completed',
         data: {
           object: {
-            id: 'cs_test_mock_123',
+            metadata: { userId: user.id, planKey: 'scale' },
             customer: 'cus_test_mock_456',
             subscription: 'sub_test_mock_789',
-            metadata: {
-              userId: user.id,
-              planKey: 'scale',
-            },
           },
         },
       };
 
       const res = await request(app).post('/api/billing/webhook').send(webhookPayload);
 
-      expect(res.status).toBe(200);
-      expect(res.body.received).toBe(true);
-
-      const updatedUser = await User.findById(user.id);
-      expect(updatedUser.plan).toBe('scale');
-      expect(updatedUser.stripeCustomerId).toBe('cus_test_mock_456');
-      expect(updatedUser.stripeSubscriptionId).toBe('sub_test_mock_789');
+      expect(res.status).toBe(400);
+      expect(res.body.error.message).toMatch(/not configured|cannot be verified/i);
+      const unchanged = await User.findById(user.id);
+      expect(unchanged.plan).toBe('starter');
+      expect(unchanged.stripeCustomerId).toBeUndefined();
+      expect(unchanged.stripeSubscriptionId).toBeUndefined();
     });
 
-    it('handles customer.subscription.deleted and reverts to starter plan', async () => {
-      // Set user with active subscription
+    it('rejects unverified cancellation webhooks when Stripe billing is not configured', async () => {
       await User.findByIdAndUpdate(user.id, {
         plan: 'scale',
         stripeSubscriptionId: 'sub_active_to_cancel',
@@ -136,21 +153,16 @@ describe('Stripe Billing & Subscription API', () => {
 
       const cancelPayload = {
         type: 'customer.subscription.deleted',
-        data: {
-          object: {
-            id: 'sub_active_to_cancel',
-          },
-        },
+        data: { object: { id: 'sub_active_to_cancel' } },
       };
 
       const res = await request(app).post('/api/billing/webhook').send(cancelPayload);
 
-      expect(res.status).toBe(200);
-      expect(res.body.received).toBe(true);
-
-      const revertedUser = await User.findById(user.id);
-      expect(revertedUser.plan).toBe('starter');
-      expect(revertedUser.stripeSubscriptionId).toBeUndefined();
+      expect(res.status).toBe(400);
+      expect(res.body.error.message).toMatch(/not configured|cannot be verified/i);
+      const unchanged = await User.findById(user.id);
+      expect(unchanged.plan).toBe('scale');
+      expect(unchanged.stripeSubscriptionId).toBe('sub_active_to_cancel');
     });
   });
 });

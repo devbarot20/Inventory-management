@@ -112,11 +112,12 @@ async function createCheckoutSession({ user, planKey, successUrl, cancelUrl }) {
   await user.save();
 
   return {
-    url: `${env.appUrl}/settings?payment=success&plan=${planKey}&simulated=true`,
-    sessionId: `sim_cs_${Date.now()}`,
+    url: `${env.appUrl}/settings?plan=${planKey}&mode=dev-simulated`,
+    sessionId: null,
     plan: planKey,
     simulated: true,
-    message: `Payment simulated successfully! Account upgraded to ${plan.name} plan.`,
+    paymentConnected: false,
+    message: `Development mode: ${plan.name} plan activated without payment (payments are not connected).`,
   };
 }
 
@@ -153,25 +154,13 @@ async function processWebhook(rawBody, signature) {
     }
     const payload = Buffer.isBuffer(rawBody) ? rawBody : Buffer.from(String(rawBody || ''));
     event = stripeClient.webhooks.constructEvent(payload, signature, env.stripeWebhookSecret);
+  } else if (stripeClient) {
+    // A configured Stripe client without a webhook secret cannot verify authenticity.
+    throw ApiError.badRequest('Stripe webhook verification is not configured');
   } else {
-    if (env.isProduction) {
-      throw ApiError.badRequest('Stripe webhook verification is not configured');
-    }
-    if (typeof rawBody === 'string') {
-      try {
-        event = JSON.parse(rawBody);
-      } catch {
-        event = { type: 'unknown' };
-      }
-    } else if (Buffer.isBuffer(rawBody)) {
-      try {
-        event = JSON.parse(rawBody.toString('utf8'));
-      } catch {
-        event = { type: 'unknown' };
-      }
-    } else {
-      event = rawBody || {};
-    }
+    // No Stripe client is configured. Do not trust unsigned webhook payloads to
+    // change subscription state (real payments are not connected).
+    throw ApiError.badRequest('Stripe billing is not configured; webhook events cannot be verified');
   }
 
   switch (event.type) {

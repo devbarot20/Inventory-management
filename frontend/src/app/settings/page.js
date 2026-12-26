@@ -195,8 +195,11 @@ export default function SettingsPage() {
       } else {
         await refreshUser();
         await loadUsage();
-        setPlanMsg(`🎉 Upgraded to the ${planKey.toUpperCase()} plan.`);
-        setTimeout(() => setPlanMsg(null), 4000);
+        setPlanMsg(
+          res?.message ||
+            `Development mode: ${planKey.toUpperCase()} plan activated without payment (payments are not connected).`,
+        );
+        setTimeout(() => setPlanMsg(null), 5000);
       }
     } catch (err) {
       setPlanMsg(`Could not switch plan: ${err.message}`);
