@@ -15,21 +15,27 @@ if (nodeEnv === 'production' && jwtSecret.length < 32) {
   throw new Error('JWT_SECRET must be set to at least 32 characters in production!');
 }
 
+const normalizeOrigin = (value) =>
+  typeof value === 'string' ? value.trim().replace(/\/+$/, '') : '';
+
 if (nodeEnv === 'production') {
   if (!process.env.MONGODB_URI) {
     throw new Error('MONGODB_URI must be set in production!');
   }
-  const productionOrigins = (process.env.CORS_ORIGIN || '').split(',').map((origin) => origin.trim());
-  if (!productionOrigins.some(Boolean) || productionOrigins.includes('*')) {
+  const productionOrigins = (process.env.CORS_ORIGIN || '')
+    .split(',')
+    .map(normalizeOrigin)
+    .filter(Boolean);
+  if (!productionOrigins.length || productionOrigins.includes('*')) {
     throw new Error('CORS_ORIGIN must list the frontend origin(s) in production!');
   }
-  if (!process.env.APP_URL) {
-    if (productionOrigins[0]) {
-      process.env.APP_URL = productionOrigins[0];
-    } else {
-      throw new Error('APP_URL must be set to the public frontend URL in production!');
-    }
-  }
+  // APP_URL is optional: derive it from the first valid CORS origin when blank,
+  // including CORS_ORIGIN lists with leading empty entries or trailing slashes.
+  const configuredAppUrl = (process.env.APP_URL || '')
+    .split(',')
+    .map(normalizeOrigin)
+    .filter(Boolean)[0];
+  process.env.APP_URL = configuredAppUrl || productionOrigins[0];
 }
 
 const env = {
