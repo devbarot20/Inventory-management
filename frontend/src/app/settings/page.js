@@ -279,6 +279,8 @@ export default function SettingsPage() {
     }
   };
 
+  const planInfo = usage?.plan && typeof usage.plan === 'object' ? usage.plan : null;
+
   const {
     usedProducts,
     usedCampaigns,
@@ -642,12 +644,12 @@ export default function SettingsPage() {
                 </span>
                 <span
                   className={`rounded-md px-2.5 py-1 text-xs font-bold ${
-                    planInfo?.features?.csvImport
+                    planInfo?.csvImport
                       ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
                       : 'bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-400'
                   }`}
                 >
-                  {planInfo?.features?.csvImport ? '✓ Included in Plan' : 'Requires Growth or Scale'}
+                  {planInfo?.csvImport ? '✓ Included in Plan' : 'Requires Growth or Scale'}
                 </span>
               </div>
             </div>
