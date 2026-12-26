@@ -19,6 +19,8 @@ test.describe('Unmocked public forms (frontend -> backend -> real test DB)', () 
     await form.locator('input[name="email"]').fill(email);
     await form.locator('input[name="subject"]').fill(subject);
     await form.locator('textarea[name="message"]').fill(message);
+    // Public forms enforce a 1s minimum human fill time; automated fills are faster.
+    await page.waitForTimeout(1200);
     await form.getByRole('button', { name: 'Send message' }).click();
 
     await expect(page.getByRole('status')).toContainText('Message received');
