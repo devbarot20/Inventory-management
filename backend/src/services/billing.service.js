@@ -50,7 +50,8 @@ async function createCheckoutSession({ user, planKey, successUrl, cancelUrl }) {
     };
   }
 
-  const defaultSuccess = `${env.appUrl}/settings?payment=success&plan=${planKey}&session_id={CHECKOUT_SESSION_ID}`;
+  // Return to settings with a Stripe session ID only; query flags never prove payment.
+  const defaultSuccess = `${env.appUrl}/settings?session_id={CHECKOUT_SESSION_ID}`;
   const defaultCancel = `${env.appUrl}/pricing`;
   const safeSuccessUrl = toSafeAppUrl(successUrl, defaultSuccess);
   const safeCancelUrl = toSafeAppUrl(cancelUrl, defaultCancel);
@@ -197,8 +198,68 @@ async function processWebhook(rawBody, signature) {
   return { received: true };
 }
 
+/**
+ * Verifies a checkout return against Stripe. Query parameters alone never prove payment.
+ * When billing is not connected, always reports an unverified, neutral result.
+ */
+async function verifyPaymentReturn({ user, sessionId }) {
+  const paymentConnected = Boolean(stripeClient);
+  if (!paymentConnected) {
+    return {
+      verified: false,
+      paymentConnected: false,
+      message: 'Payment verification is unavailable because payments are not connected yet.',
+    };
+  }
+
+  const cleanSessionId = typeof sessionId === 'string' ? sessionId.trim() : '';
+  if (!/^cs_[A-Za-z0-9_]+$/.test(cleanSessionId)) {
+    return {
+      verified: false,
+      paymentConnected: true,
+      message: 'Payment status could not be verified. Your plan has not changed.',
+    };
+  }
+
+  try {
+    const session = await stripeClient.checkout.sessions.retrieve(cleanSessionId);
+    const metadata = session && session.metadata ? session.metadata : {};
+    const planKey = metadata.planKey;
+
+    if (
+      session &&
+      session.mode === 'subscription' &&
+      session.payment_status === 'paid' &&
+      metadata.userId === String(user._id) &&
+      PLANS[planKey]
+    ) {
+      if (user.plan !== planKey) {
+        user.plan = planKey;
+        user.stripeCustomerId = session.customer || user.stripeCustomerId;
+        user.stripeSubscriptionId = session.subscription || user.stripeSubscriptionId;
+        await user.save();
+      }
+      return {
+        verified: true,
+        paymentConnected: true,
+        plan: planKey,
+        message: 'Payment verified. Your subscription plan is active.',
+      };
+    }
+  } catch {
+    // Do not expose provider errors or treat retrieval failures as payment success.
+  }
+
+  return {
+    verified: false,
+    paymentConnected: true,
+    message: 'Payment status could not be verified. Your plan has not changed.',
+  };
+}
+
 module.exports = {
   createCheckoutSession,
   createPortalSession,
   processWebhook,
+  verifyPaymentReturn,
 };

@@ -40,8 +40,21 @@ async function handleWebhook(req, res, next) {
   }
 }
 
+async function verifyPaymentReturn(req, res, next) {
+  try {
+    const result = await billingService.verifyPaymentReturn({
+      user: req.user,
+      sessionId: req.query.session_id,
+    });
+    res.status(200).json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   createCheckoutSession,
   createPortalSession,
   handleWebhook,
+  verifyPaymentReturn,
 };

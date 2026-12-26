@@ -9,6 +9,11 @@ import { useAuth } from '@/context/AuthContext';
 import { apiFetch } from '@/lib/api';
 import { CURRENCIES } from '@/lib/currency';
 import { getPlanQuotas } from '@/lib/planQuotas.mjs';
+import {
+  buildCheckoutReturnUrls,
+  parsePaymentReturn,
+  resolvePaymentNotice,
+} from '@/lib/paymentReturn.mjs';
 
 export default function SettingsPage() {
   const { user, refreshUser } = useAuth();
@@ -36,26 +41,55 @@ export default function SettingsPage() {
   const [loadingUsage, setLoadingUsage] = useState(true);
   const [changingPlan, setChangingPlan] = useState(false);
   const [planMsg, setPlanMsg] = useState(null);
-  const [paymentSuccess, setPaymentSuccess] = useState(null);
+  const [paymentNotice, setPaymentNotice] = useState(null);
   const [openingPortal, setOpeningPortal] = useState(false);
 
   // Demo Data State
   const [clearingDemo, setClearingDemo] = useState(false);
   const [demoMsg, setDemoMsg] = useState(null);
 
-  // Detect payment success from redirect
+  // Verify payment returns against the server; a query parameter alone proves nothing.
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get('payment') === 'success') {
-        const planParam = params.get('plan');
-        queueMicrotask(() => {
-          setPaymentSuccess(planParam ? planParam.toUpperCase() : 'new');
-        });
-        window.history.replaceState({}, '', window.location.pathname);
-      }
+    if (typeof window === 'undefined') return undefined;
+
+    const params = new URLSearchParams(window.location.search);
+    const parsed = parsePaymentReturn(window.location.search);
+    for (const key of ['payment', 'plan', 'session_id', 'status', 'mode']) {
+      params.delete(key);
     }
-  }, []);
+    const cleanQuery = params.toString();
+    window.history.replaceState(
+      {},
+      '',
+      `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}`,
+    );
+
+    let cancelled = false;
+    if (parsed.notice) {
+      queueMicrotask(() => {
+        if (!cancelled) setPaymentNotice(parsed.notice);
+      });
+    } else if (parsed.shouldVerify) {
+      const query = parsed.sessionId ? `?session_id=${encodeURIComponent(parsed.sessionId)}` : '';
+      apiFetch(`/billing/payment-status${query}`)
+        .then(async (res) => {
+          if (cancelled) return;
+          setPaymentNotice(resolvePaymentNotice(res));
+          if (res && res.verified === true && typeof refreshUser === 'function') {
+            await refreshUser();
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setPaymentNotice(resolvePaymentNotice(null));
+          }
+        });
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshUser]);
 
   // Sync profile values when user loads
   useEffect(() => {
@@ -185,8 +219,7 @@ export default function SettingsPage() {
         method: 'POST',
         body: JSON.stringify({
           planKey,
-          successUrl: `${window.location.origin}/settings?payment=success&plan=${planKey}`,
-          cancelUrl: `${window.location.origin}/settings`,
+          ...buildCheckoutReturnUrls(window.location.origin, planKey),
         }),
       });
 
@@ -286,18 +319,22 @@ export default function SettingsPage() {
           </div>
         </div>
 
-        {paymentSuccess && (
-          <div className="flex items-center justify-between rounded-2xl border border-emerald-300 bg-emerald-50 px-5 py-4 text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
-            <div className="flex items-center gap-3">
-              <span className="text-2xl">🎉</span>
-              <div>
-                <span className="text-sm font-bold">Subscription Payment Completed!</span>
-                <p className="text-xs">Your account has been upgraded to the {paymentSuccess} plan.</p>
-              </div>
+        {paymentNotice && (
+          <div
+            role="status"
+            className={`flex items-center justify-between rounded-2xl border px-5 py-4 ${
+              paymentNotice.tone === 'success'
+                ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200'
+                : 'border-slate-300 bg-slate-50 text-slate-800 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200'
+            }`}
+          >
+            <div>
+              <span className="text-sm font-bold">{paymentNotice.title}</span>
+              <p className="text-xs">{paymentNotice.text}</p>
             </div>
             <button
               type="button"
-              onClick={() => setPaymentSuccess(null)}
+              onClick={() => setPaymentNotice(null)}
               className="text-xs font-bold underline hover:opacity-80"
             >
               Dismiss

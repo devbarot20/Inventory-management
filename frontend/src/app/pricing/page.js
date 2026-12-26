@@ -4,6 +4,7 @@ import { useState } from 'react';
 import PageHero from '@/components/PageHero';
 import { useAuth } from '@/context/AuthContext';
 import { apiFetch } from '@/lib/api';
+import { buildCheckoutReturnUrls } from '@/lib/paymentReturn.mjs';
 
 const PLANS = [
   {
@@ -60,8 +61,7 @@ export default function PricingPage() {
         method: 'POST',
         body: JSON.stringify({
           planKey: plan.id,
-          successUrl: `${window.location.origin}/settings?payment=success&plan=${plan.id}`,
-          cancelUrl: `${window.location.origin}/pricing`,
+          ...buildCheckoutReturnUrls(window.location.origin, plan.id, '/pricing'),
         }),
       });
 

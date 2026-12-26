@@ -165,4 +165,38 @@ describe('Stripe Billing & Subscription API', () => {
       expect(unchanged.stripeSubscriptionId).toBe('sub_active_to_cancel');
     });
   });
+
+  describe('GET /api/billing/payment-status', () => {
+    it('does not verify a manually entered payment=success URL when billing is not connected', async () => {
+      const res = await request(app)
+        .get('/api/billing/payment-status?payment=success&plan=scale')
+        .set('Authorization', `Bearer ${token}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.verified).toBe(false);
+      expect(res.body.paymentConnected).toBe(false);
+      expect(res.body.message).toMatch(/not connected yet/i);
+      expect(res.body.message).not.toMatch(/upgraded|completed/i);
+      const unchanged = await User.findById(user.id);
+      expect(unchanged.plan).toBe('starter');
+    });
+
+    it('does not verify an unverified session_id when billing is not connected', async () => {
+      const res = await request(app)
+        .get('/api/billing/payment-status?payment=success&session_id=cs_test_ABC123')
+        .set('Authorization', `Bearer ${token}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.verified).toBe(false);
+      expect(res.body.paymentConnected).toBe(false);
+      const unchanged = await User.findById(user.id);
+      expect(unchanged.plan).toBe('starter');
+      expect(unchanged.stripeSubscriptionId).toBeUndefined();
+    });
+
+    it('requires authentication for payment status verification', async () => {
+      const res = await request(app).get('/api/billing/payment-status?payment=success');
+      expect(res.status).toBe(401);
+    });
+  });
 });
