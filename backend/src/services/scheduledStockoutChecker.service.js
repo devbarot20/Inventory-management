@@ -1,6 +1,7 @@
 'use strict';
 
 const { SaleEvent, User, ForecastRun, Forecast } = require('../models');
+const env = require('../config/env');
 const { executeForecastRun } = require('./forecastRun.service');
 const mailer = require('./mailer');
 
@@ -98,16 +99,24 @@ async function checkUpcomingStockouts({
       const emailEnabled = user.notificationPreferences?.emailStockoutAlerts !== false;
       if (emailEnabled && user.email) {
         try {
-          await mailer.sendStockoutAlert(
+          const result = await mailer.sendStockoutAlert(
             user.email,
             user.name || 'Store Manager',
             sale.name,
             highRiskForecasts,
           );
-          emailSent = true;
-          totalAlertsSent += 1;
+          const delivered = result === undefined ? true : Boolean(result?.delivered);
+          if (delivered) {
+            emailSent = true;
+            totalAlertsSent += 1;
+          } else if (!env.isTest) {
+            console.error('[mail:alert] stockout alert delivery skipped or failed (details withheld)');
+          }
         } catch {
-          // Mailer errors should not abort check loop
+          // Mailer errors should not abort check loop; details may contain tokens/URLs.
+          if (!env.isTest) {
+            console.error('[mail:alert] stockout alert delivery failed (details withheld)');
+          }
         }
       }
     }

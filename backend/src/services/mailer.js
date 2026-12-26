@@ -22,14 +22,22 @@ async function sendMail({ to, subject, text }) {
     return { delivered: false };
   }
 
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${env.resendApiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ from: env.mailFrom, to: [to], subject, text }),
-  });
+  let res;
+  try {
+    res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.resendApiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ from: env.mailFrom, to: [to], subject, text }),
+      // Bound provider latency so auth and form requests cannot hang indefinitely.
+      signal: AbortSignal.timeout(10000),
+    });
+  } catch {
+    // Undici/network errors can echo request details; withhold them everywhere.
+    throw new Error('Email provider is unavailable.');
+  }
   if (!res.ok) {
     throw new Error(`Email provider responded with status ${res.status}`);
   }

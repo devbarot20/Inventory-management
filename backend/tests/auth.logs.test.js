@@ -83,7 +83,7 @@ describe('Authentication email log safety', () => {
     const sendVerifySpy = jest.spyOn(mailer, 'sendVerification');
 
     const result = await authService.resendVerification(user);
-    expect(result).toEqual({ alreadyVerified: false });
+    expect(result).toEqual({ alreadyVerified: false, delivered: false });
     expect(sendVerifySpy).toHaveBeenCalledTimes(1);
 
     const verifyUrl = sendVerifySpy.mock.calls[0][2];
@@ -112,8 +112,8 @@ describe('Authentication email log safety', () => {
     jest.spyOn(mailer, 'sendVerification').mockRejectedValue(new Error(sensitiveMessage));
     jest.spyOn(mailer, 'sendPasswordReset').mockRejectedValue(new Error(sensitiveMessage));
 
-    await expect(authService.resendVerification(user)).resolves.toEqual({ alreadyVerified: false });
-    await expect(authService.requestPasswordReset(user.email)).resolves.toBeUndefined();
+    await expect(authService.resendVerification(user)).resolves.toEqual({ alreadyVerified: false, delivered: false });
+    await expect(authService.requestPasswordReset(user.email)).resolves.toEqual({ delivered: false });
 
     const output = loggedOutput();
     expect(output).not.toContain(sensitiveMessage);

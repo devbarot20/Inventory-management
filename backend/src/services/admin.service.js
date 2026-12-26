@@ -428,13 +428,27 @@ async function triggerUserPasswordReset(targetId, requestingAdmin, meta = {}) {
     { $set: { resetTokenHash, resetTokenExpires } },
   ));
 
-  await mailer.sendPasswordReset(
-    user.email,
-    user.name || 'User',
-    `${env.appUrl}/reset-password?token=${token}`,
-  );
+  let delivered = false;
+  try {
+    const result = await mailer.sendPasswordReset(
+      user.email,
+      user.name || 'User',
+      `${env.appUrl}/reset-password?token=${token}`,
+    );
+    delivered = result === undefined ? true : Boolean(result?.delivered);
+  } catch {
+    // Never log provider errors, tokens or reset URLs.
+    if (!env.isTest) {
+      console.error('[mail:admin] password reset email delivery failed (details withheld)');
+    }
+  }
 
-  return { message: `Password reset link sent to ${user.email}` };
+  return {
+    delivered,
+    message: delivered
+      ? `Password reset link sent to ${user.email}`
+      : 'Password reset link could not be delivered; email delivery is unavailable or not configured.',
+  };
 }
 
 /**

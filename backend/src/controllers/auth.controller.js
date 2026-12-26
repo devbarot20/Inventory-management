@@ -57,7 +57,10 @@ async function resendVerification(req, res, next) {
     res.status(200).json({
       message: result.alreadyVerified
         ? 'Your email is already verified.'
-        : 'Verification email sent. Check your inbox.',
+        : result.delivered
+          ? 'Verification email sent. Check your inbox.'
+          : 'Verification email could not be delivered. Please try again later.',
+      ...(result.alreadyVerified ? {} : { delivered: Boolean(result.delivered) }),
     });
   } catch (err) {
     next(err);

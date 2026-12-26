@@ -19,24 +19,26 @@ async function sendVerificationEmail(user) {
   await user.save();
 
   try {
-    await mailer.sendVerification(
+    const result = await mailer.sendVerification(
       user.email,
       user.name,
       `${env.appUrl}/verify-email?token=${token}`,
     );
+    return { delivered: result === undefined ? true : Boolean(result?.delivered) };
   } catch {
     // Delivery is best-effort; never log provider errors, which can echo tokens or URLs.
     if (!env.isTest) {
       console.error('[mail:auth] verification email delivery failed (details withheld)');
     }
+    return { delivered: false };
   }
 }
 
 async function resendVerification(user) {
   const emailVerified = !user.emailVerificationRequired || Boolean(user.emailVerifiedAt);
-  if (emailVerified) return { alreadyVerified: true };
-  await sendVerificationEmail(user);
-  return { alreadyVerified: false };
+  if (emailVerified) return { alreadyVerified: true, delivered: false };
+  const { delivered } = await sendVerificationEmail(user);
+  return { alreadyVerified: false, delivered };
 }
 
 async function verifyEmail(token) {
@@ -71,7 +73,16 @@ async function register({ name, email, password }) {
   });
 
   if (env.emailVerificationEnabled) {
-    await sendVerificationEmail(user);
+    const { delivered } = await sendVerificationEmail(user);
+    // When verification is auto-enabled by RESEND_API_KEY and mail cannot be delivered,
+    // do not lock a newly registered user behind a link they can never receive.
+    // An explicit EMAIL_VERIFICATION=true remains an enforced policy.
+    if (!delivered && !process.env.EMAIL_VERIFICATION && env.resendApiKey) {
+      user.emailVerificationRequired = false;
+      user.verifyTokenHash = undefined;
+      user.verifyTokenExpires = undefined;
+      await user.save();
+    }
   }
 
   const token = signToken({ id: user.id, role: user.role, tokenVersion: user.authVersion || 0 });
@@ -158,12 +169,14 @@ async function requestPasswordReset(email) {
 
   const resetUrl = `${env.appUrl}/reset-password?token=${token}`;
   try {
-    await mailer.sendPasswordReset(user.email, user.name, resetUrl);
+    const result = await mailer.sendPasswordReset(user.email, user.name, resetUrl);
+    return { delivered: result === undefined ? true : Boolean(result?.delivered) };
   } catch {
     // Delivery is best-effort; never log provider errors, which can echo tokens or URLs.
     if (!env.isTest) {
       console.error('[mail:auth] password reset email delivery failed (details withheld)');
     }
+    return { delivered: false };
   }
 }
 

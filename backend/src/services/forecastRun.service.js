@@ -15,6 +15,7 @@ const { forecastProductDemand } = require('./forecast');
 const { evaluateStockoutRisk } = require('./forecast/stockoutRisk');
 const { getDurationInDays } = require('./forecast/similarSales');
 const mailer = require('./mailer');
+const env = require('../config/env');
 
 async function executeForecastRun(saleEventId, userId, customConfig = {}) {
   const owner = toOwnerId(userId);
@@ -179,10 +180,17 @@ async function executeForecastRun(saleEventId, userId, customConfig = {}) {
     try {
       const user = await User.findById(owner).lean();
       if (user?.email && user.notificationPreferences?.emailStockoutAlerts !== false) {
-        await mailer.sendStockoutAlert(user.email, user.name, saleEvent.name, highRiskItems);
+        const result = await mailer.sendStockoutAlert(user.email, user.name, saleEvent.name, highRiskItems);
+        const delivered = result === undefined || Boolean(result?.delivered);
+        if (!delivered && !env.isTest) {
+          console.error('[mail:alert] stockout alert delivery skipped or failed (details withheld)');
+        }
       }
-    } catch (err) {
-      console.error(`Stockout alert email failed: ${err.message}`);
+    } catch {
+      // Never log provider errors, which can echo credentials or tokenised URLs.
+      if (!env.isTest) {
+        console.error('[mail:alert] stockout alert delivery failed (details withheld)');
+      }
     }
   }
 

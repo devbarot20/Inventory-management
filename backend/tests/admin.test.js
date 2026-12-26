@@ -472,6 +472,20 @@ describe('Admin Panel API & Security (Section 21)', () => {
       expect(logsRes.body.total).toBe(1);
     });
 
+    it('returns a safe delivery-failure message when admin password reset email cannot be delivered', async () => {
+      const resetSpy = jest.spyOn(mailer, 'sendPasswordReset').mockResolvedValue({ delivered: false });
+
+      const res = await request(app)
+        .post(`/api/admin/users/${regularUser.id}/reset-password`)
+        .set(as(adminUser));
+
+      expect(res.status).toBe(200);
+      expect(res.body.delivered).toBe(false);
+      expect(res.body.message).toMatch(/could not be delivered|unavailable/i);
+      expect(res.body.message).not.toMatch(/token|reset-password\?/i);
+      resetSpy.mockRestore();
+    });
+
     it('lists platform campaigns with search and status filtering on GET /api/admin/campaigns', async () => {
       const now = Date.now();
       await SaleEvent.create([

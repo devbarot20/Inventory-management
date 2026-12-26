@@ -59,4 +59,20 @@ describe('Phase 08 notification handling', () => {
     expect(errorSpy).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(errorSpy.mock.calls)).not.toContain('super-secret-key');
   });
+
+  test('sendMail throws a safe error when provider is unavailable and does not echo details', async () => {
+    env.resendApiKey = 'super-secret-key';
+    fetchMock.mockRejectedValue(new Error('network blew up with super-secret-key'));
+
+    await expect(mailer.sendMail({ to: 'user@example.com', subject: 's', text: 't' }))
+      .rejects.toThrow('Email provider is unavailable.');
+  });
+
+  test('sendMail throws a safe status error on non-ok provider response', async () => {
+    env.resendApiKey = 'test-key';
+    fetchMock.mockResolvedValue({ ok: false, status: 500 });
+
+    await expect(mailer.sendMail({ to: 'user@example.com', subject: 's', text: 't' }))
+      .rejects.toThrow('Email provider responded with status 500');
+  });
 });
