@@ -85,8 +85,18 @@ export default function ContentOverviewPage() {
         <button type="button" data-testid="cms-revalidate" disabled={busy || tags.length === 0} onClick={revalidate} className="mt-4 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">
           {busy ? 'Sending…' : 'Revalidate selected tags'}
         </button>
-        {result ? (
+        {result && !(result.forwarded?.attempted && result.forwarded.ok === false) ? (
           <p data-testid="cms-revalidate-result" className="mt-2 text-xs text-emerald-700 dark:text-emerald-400">{result.note}</p>
+        ) : null}
+        {result && result.forwarded?.attempted && result.forwarded.ok === false ? (
+          <p role="alert" data-testid="cms-revalidate-failure" className="mt-2 text-xs text-red-600 dark:text-red-400">
+            {result.note || 'Revalidation forwarding failed.'}
+            {result.forwarded.error === 'request_failed'
+              ? ' The frontend revalidation endpoint could not be reached.'
+              : result.forwarded.status
+                ? ` Frontend responded with HTTP ${result.forwarded.status}.`
+                : ''}
+          </p>
         ) : null}
         {error ? <p role="alert" className="mt-2 text-xs text-red-600 dark:text-red-400">{error}</p> : null}
       </section>

@@ -344,6 +344,31 @@ test.describe('Admin Panel Journey', () => {
     expect(revalidateBody.tags).toContain('cms:services');
   });
 
+  test('admin sees a failure notice when revalidation forwarding fails', async ({ page }) => {
+    await page.route(/\/api\/auth\/me/, async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: MOCK_ADMIN_USER }) });
+    });
+    await page.route(/\/api\/admin\/cms\/revalidate/, async (route) => {
+      await route.fulfill({
+        status: 202,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ok: true,
+          tags: ['cms:services'],
+          forwarded: { attempted: true, ok: false, error: 'request_failed' },
+          note: 'Revalidation forwarding failed. Check frontend revalidation configuration.',
+        }),
+      });
+    });
+    await page.addInitScript(() => window.localStorage.setItem('ifc_auth_token', 'mock_admin_token'));
+
+    await page.goto('/admin/content');
+    await page.click('[data-testid="cms-revalidate"]');
+    await expect(page.locator('[data-testid="cms-revalidate-failure"]')).toContainText('Revalidation forwarding failed');
+    await expect(page.locator('[data-testid="cms-revalidate-failure"]')).toContainText('could not be reached');
+    await expect(page.locator('[data-testid="cms-revalidate-result"]')).toHaveCount(0);
+  });
+
   test('regular user cannot see Content Studio and is redirected away from /admin/content', async ({ page }) => {
     await page.route(/\/api\/auth\/me/, async (route) => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: MOCK_REGULAR_USER }) });

@@ -2,6 +2,7 @@
 const mongoose = require('mongoose');
 const { z } = require('zod');
 const ApiError = require('../../errors/ApiError');
+const env = require('../../config/env');
 const { ContactEnquiry, JobApplication, MediaAsset } = require('../../models');
 const { runAuditedMutation } = require('../../services/admin.service');
 const cloudinary = require('../../services/cms/cloudinary.service');
@@ -135,9 +136,16 @@ exports.listMedia = async (req,res,next)=>{ try{
 } catch(e){ next(e);} };
 
 exports.revalidate = async (req,res,next)=>{ try{
-  const tags = Array.isArray(req.body?.tags) ? req.body.tags.filter(t=>typeof t==='string').map(t=>t.trim()).filter(Boolean).slice(0,50) : [];
+  const tags = Array.isArray(req.body?.tags)
+    ? req.body.tags
+        .filter(t => typeof t === 'string' && t.length <= 64 && !/[\r\n\t]/.test(t))
+        .map(t => t.trim())
+        .filter(Boolean)
+        .slice(0, 50)
+    : [];
   const secret = process.env.CMS_REVALIDATE_SECRET;
-  const nextUrl = process.env.FRONTEND_URL || process.env.APP_URL;
+  // FRONTEND_URL overrides APP_URL; env.appUrl carries the normalized CORS_ORIGIN fallback.
+  const nextUrl = process.env.FRONTEND_URL || process.env.APP_URL || env.appUrl;
   const forwarded = { attempted: false, ok: false };
 
   // Optional integration: forward tags to a Next.js revalidation endpoint when configured.
@@ -150,6 +158,7 @@ exports.revalidate = async (req,res,next)=>{ try{
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-cms-revalidate-secret': secret },
         body: JSON.stringify({ tags }),
+        signal: AbortSignal.timeout(5000),
       });
       forwarded.ok = resp.ok;
       forwarded.status = resp.status;
@@ -159,12 +168,11 @@ exports.revalidate = async (req,res,next)=>{ try{
     }
   }
 
-  res.status(202).json({
-    ok: true,
-    tags,
-    forwarded,
-    note: secret && nextUrl
+  const note = forwarded.attempted && !forwarded.ok
+    ? 'Revalidation forwarding failed. Check frontend revalidation configuration.'
+    : secret && nextUrl
       ? 'Revalidation request attempted for configured frontend endpoint.'
-      : 'Revalidation endpoint accepted tags. Configure FRONTEND_URL/APP_URL and CMS_REVALIDATE_SECRET to forward to Next.js.',
-  });
+      : 'Revalidation endpoint accepted tags. Configure FRONTEND_URL/APP_URL and CMS_REVALIDATE_SECRET to forward to Next.js.';
+
+  res.status(202).json({ ok: true, tags, forwarded, note });
 } catch(e){ next(e);} };

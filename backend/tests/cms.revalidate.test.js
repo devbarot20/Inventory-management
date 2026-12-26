@@ -155,7 +155,7 @@ describe('CMS revalidation forwarding contract', () => {
     expect(received).toHaveLength(1);
   });
 
-  test('reports forwarding failures without leaking secrets', async () => {
+  test('reports forwarding failures without leaking secrets or claiming success', async () => {
     const adminToken = await registerAdmin();
     process.env.FRONTEND_URL = 'http://127.0.0.1:1';
     try {
@@ -165,9 +165,61 @@ describe('CMS revalidation forwarding contract', () => {
         .send({ tags: ['cms:settings'] });
       expect(res.status).toBe(202);
       expect(res.body.forwarded).toMatchObject({ attempted: true, ok: false, error: 'request_failed' });
+      expect(res.body.note).toMatch(/failed/i);
       expect(JSON.stringify(res.body)).not.toContain(SECRET);
     } finally {
       process.env.FRONTEND_URL = frontendUrl;
+    }
+  });
+
+  test('falls back to APP_URL when FRONTEND_URL is unset', async () => {
+    const adminToken = await registerAdmin();
+    delete process.env.FRONTEND_URL;
+    process.env.APP_URL = frontendUrl;
+    try {
+      const res = await request(app)
+        .post('/api/admin/cms/revalidate')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ tags: ['cms:settings'] });
+      expect(res.status).toBe(202);
+      expect(res.body.forwarded).toEqual({ attempted: true, ok: true, status: 200 });
+      expect(received).toHaveLength(1);
+      expect(received[0].secretHeader).toBe(SECRET);
+    } finally {
+      process.env.FRONTEND_URL = frontendUrl;
+      delete process.env.APP_URL;
+    }
+  });
+
+  test('does not report forwarding success when the secret is missing or wrong', async () => {
+    const adminToken = await registerAdmin();
+    delete process.env.CMS_REVALIDATE_SECRET;
+    try {
+      const missing = await request(app)
+        .post('/api/admin/cms/revalidate')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ tags: ['cms:settings'] });
+      expect(missing.status).toBe(202);
+      expect(missing.body.forwarded).toEqual({ attempted: false, ok: false });
+      expect(missing.body.note).toMatch(/Configure FRONTEND_URL\/APP_URL and CMS_REVALIDATE_SECRET/);
+      expect(received).toHaveLength(0);
+    } finally {
+      process.env.CMS_REVALIDATE_SECRET = SECRET;
+    }
+
+    process.env.CMS_REVALIDATE_SECRET = 'wrong-frontend-secret';
+    try {
+      const wrong = await request(app)
+        .post('/api/admin/cms/revalidate')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ tags: ['cms:settings'] });
+      expect(wrong.status).toBe(202);
+      expect(wrong.body.forwarded).toEqual({ attempted: true, ok: false, status: 401 });
+      expect(wrong.body.note).toMatch(/failed/i);
+      expect(JSON.stringify(wrong.body)).not.toContain(SECRET);
+      expect(JSON.stringify(wrong.body)).not.toContain('wrong-frontend-secret');
+    } finally {
+      process.env.CMS_REVALIDATE_SECRET = SECRET;
     }
   });
 });
