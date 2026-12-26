@@ -23,6 +23,12 @@ services:
       ADMIN_EMAIL: "${ADMIN_EMAIL:-}"
       ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
       ADMIN_BOOTSTRAP_CONFIRM: "${ADMIN_BOOTSTRAP_CONFIRM:-}"
+      CLOUDINARY_CLOUD_NAME: "${CLOUDINARY_CLOUD_NAME:-}"
+      CLOUDINARY_API_KEY: "${CLOUDINARY_API_KEY:-}"
+      CLOUDINARY_API_SECRET: "${CLOUDINARY_API_SECRET:-}"
+      FRONTEND_URL: "${FRONTEND_URL:-}"
+      CMS_REVALIDATE_SECRET: "${CMS_REVALIDATE_SECRET:-}"
+      WINDOW_HOURS: "${WINDOW_HOURS:-48}"
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5001/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 30s
@@ -39,6 +45,9 @@ services:
     restart: unless-stopped
     ports:
       - "${WEB_PORT:-3000}:3000"
+    environment:
+      # Frontend server-only secret for /api/revalidate; never a build arg or NEXT_PUBLIC_ value.
+      CMS_REVALIDATE_SECRET: "${CMS_REVALIDATE_SECRET:-}"
     depends_on:
       backend:
         condition: service_healthy
