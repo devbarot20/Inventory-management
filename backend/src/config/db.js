@@ -45,7 +45,7 @@ function attachConnectionHandlers(connection = mongoose.connection) {
   connection.on('error', (err) => {
     if (process.env.NODE_ENV === 'test') return;
     const message = err && err.message ? err.message : 'unknown database error';
-    console.error(`[db] connection error: ${message}`);
+    console.error(`[db] connection error: ${redactMongoUri(message)}`);
   });
 
   connection.on('disconnected', () => {
@@ -105,5 +105,6 @@ module.exports = {
   getDBState,
   isDBConnected,
   assertDBConnected,
+  attachConnectionHandlers,
   redactMongoUri,
 };

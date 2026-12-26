@@ -1,6 +1,7 @@
 'use strict';
 
 const { MongoMemoryServer } = require('mongodb-memory-server');
+const { redactMongoUri } = require('../src/config/db');
 
 async function start() {
   const mongoServer = await MongoMemoryServer.create();
@@ -45,7 +46,7 @@ async function start() {
   const port = Number(process.env.PORT || 5001);
   const server = app.listen(port, () => {
     console.log(`[e2e] backend listening on http://localhost:${port}`);
-    console.log(`[e2e] mongodb ${uri}`);
+    console.log('[e2e] mongodb connected');
   });
 
   const shutdown = async () => {
@@ -59,6 +60,6 @@ async function start() {
 }
 
 start().catch((err) => {
-  console.error('[e2e] failed to start', err);
+  console.error(`[e2e] failed to start: ${redactMongoUri(err && err.message ? err.message : String(err))}`);
   process.exit(1);
 });

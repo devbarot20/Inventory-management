@@ -2,6 +2,7 @@
 
 const mongoose = require('mongoose');
 const env = require('../src/config/env');
+const { redactMongoUri } = require('../src/config/db');
 const {
   User,
   Product,
@@ -19,7 +20,7 @@ async function seed() {
   console.log('\n================================================================================');
   console.log('              INVENTORY DEMAND FORECASTER - DATABASE SEED SCRIPT                ');
   console.log('================================================================================');
-  console.log(`Connecting to MongoDB at ${env.mongodbUri}…`);
+  console.log('Connecting to MongoDB…');
 
   await mongoose.connect(env.mongodbUri);
   console.log('Connected to MongoDB.\n');
@@ -247,7 +248,7 @@ async function seed() {
 
 if (require.main === module) {
   seed().catch((err) => {
-    console.error('Seed script error:', err);
+    console.error(`Seed script error: ${redactMongoUri(err && err.message ? err.message : String(err))}`);
     process.exit(1);
   });
 }

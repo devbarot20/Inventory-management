@@ -3,6 +3,7 @@
 const { ZodError } = require('zod');
 const ApiError = require('../errors/ApiError');
 const env = require('../config/env');
+const { redactMongoUri } = require('../config/db');
 
 // Centralised error handling middleware
 // eslint-disable-next-line no-unused-vars
@@ -87,7 +88,8 @@ function errorHandler(err, req, res, next) {
 
   // 7. Unhandled / generic server error
   if (!env.isTest) {
-    console.error('Unhandled server error:', err);
+    const details = err && err.stack ? err.stack : String(err);
+    console.error(`Unhandled server error: ${redactMongoUri(details)}`);
   }
 
   return res.status(500).json({

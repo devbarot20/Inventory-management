@@ -2,6 +2,7 @@
 
 const mongoose = require('mongoose');
 const env = require('../src/config/env');
+const { redactMongoUri } = require('../src/config/db');
 const { checkUpcomingStockouts } = require('../src/services/scheduledStockoutChecker.service');
 
 async function main() {
@@ -11,7 +12,7 @@ async function main() {
   console.log('       FORECASTIQ - AUTOMATED SCHEDULED STOCKOUT CHECKER        ');
   console.log('================================================================');
   console.log(`Scanning flash sales starting within next ${windowHours} hours…`);
-  console.log(`Connecting to MongoDB at ${env.mongodbUri}…`);
+  console.log('Connecting to MongoDB…');
 
   await mongoose.connect(env.mongodbUri);
   console.log('Connected to database.\n');
@@ -40,7 +41,7 @@ async function main() {
       console.log('No upcoming flash sales found in the specified lookahead window.');
     }
   } catch (err) {
-    console.error('Stockout check error:', err);
+    console.error(`Stockout check error: ${redactMongoUri(err && err.message ? err.message : String(err))}`);
     process.exitCode = 1;
   } finally {
     await mongoose.disconnect();
@@ -50,7 +51,7 @@ async function main() {
 
 if (require.main === module) {
   main().catch((err) => {
-    console.error('Fatal execution error:', err);
+    console.error(`Fatal execution error: ${redactMongoUri(err && err.message ? err.message : String(err))}`);
     process.exit(1);
   });
 }
