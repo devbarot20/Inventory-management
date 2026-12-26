@@ -125,4 +125,35 @@ describe('Authentication email log safety', () => {
       '[mail:auth] password reset email delivery failed (details withheld)',
     );
   });
+
+  it('does not lock new registration when auto-enabled verification email cannot be delivered', async () => {
+    const originalKey = env.resendApiKey;
+    const originalVerify = env.emailVerificationEnabled;
+    const originalEnv = process.env.EMAIL_VERIFICATION;
+    env.resendApiKey = 'test-key';
+    env.emailVerificationEnabled = true;
+    delete process.env.EMAIL_VERIFICATION;
+
+    jest.spyOn(mailer, 'sendVerification').mockResolvedValue({ delivered: false });
+
+    const res = await request(app)
+      .post('/api/auth/register')
+      .send({ name: 'No Lockout', email: 'nolockout@example.com', password: 'password123' });
+
+    expect(res.status).toBe(201);
+    expect(res.body.token).toBeTruthy();
+
+    const me = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${res.body.token}`);
+    expect(me.status).toBe(200);
+    // Verification should not be required when delivery failed under auto-enabled mode.
+    expect(me.body.user.emailVerificationRequired).not.toBe(true);
+    expect(me.body.user.emailVerified).toBe(true);
+
+    env.resendApiKey = originalKey;
+    env.emailVerificationEnabled = originalVerify;
+    if (originalEnv === undefined) delete process.env.EMAIL_VERIFICATION;
+    else process.env.EMAIL_VERIFICATION = originalEnv;
+  });
 });

@@ -49,3 +49,108 @@ describe('Phase 08 CV file validation and public audit', () => {
     await expect(new AuditLog({ action: 'CV_VIEW' }).validate()).rejects.toThrow(/Admin ID is required/);
   });
 });
+
+describe('CV upload failure handling', () => {
+  const createApp = require('../src/app');
+  const request = require('supertest');
+  const { startTestDB, clearTestDB, stopTestDB } = require('./helpers/db');
+  const { JobOpening, MediaAsset, JobApplication, PublicFormEvent } = require('../src/models');
+  const cloudinary = require('../src/services/cms/cloudinary.service');
+  const mailer = require('../src/services/mailer');
+
+  const app = createApp();
+
+  beforeAll(startTestDB);
+  afterEach(async () => {
+    jest.restoreAllMocks();
+    await clearTestDB();
+  });
+  afterAll(stopTestDB);
+
+  const pdf = Buffer.from('%PDF-1.7 fake test content');
+
+  async function createPublishedJob() {
+    return JobOpening.create({
+      title: 'Demand Analyst',
+      slug: 'demand-analyst',
+      status: 'published',
+      applicationMode: 'internal',
+    });
+  }
+
+  function postApplication(reqBuilder) {
+    return reqBuilder
+      .field('name', 'Jane Smith')
+      .field('email', 'jane@example.com')
+      .field('website', '')
+      .field('startedAt', String(Date.now() - 5000));
+  }
+
+  test('does not persist application or media when private upload fails', async () => {
+    await createPublishedJob();
+    jest.spyOn(cloudinary, 'assertConfigured').mockImplementation(() => {});
+    jest.spyOn(cloudinary, 'uploadPrivateDocument').mockRejectedValue(new Error('provider down'));
+    jest.spyOn(cloudinary, 'deleteAsset').mockResolvedValue({ deleted: true });
+    const notify = jest.spyOn(mailer, 'sendNotification').mockResolvedValue({ configured: true, ok: true });
+
+    const res = await postApplication(request(app).post('/api/careers/demand-analyst/applications'))
+      .attach('resumeFile', pdf, { filename: 'cv.pdf', contentType: 'application/pdf' });
+
+    expect(res.status).toBe(500);
+    expect(await JobApplication.countDocuments()).toBe(0);
+    expect(await MediaAsset.countDocuments()).toBe(0);
+    expect(notify).not.toHaveBeenCalled();
+    const audits = await PublicFormEvent.find({ action: 'CV_UPLOAD' }).lean();
+    expect(audits).toHaveLength(1);
+    expect(audits[0].status).toBe('failed');
+  });
+
+  test('cleans up uploaded asset and media when application persistence fails', async () => {
+    await createPublishedJob();
+    jest.spyOn(cloudinary, 'assertConfigured').mockImplementation(() => {});
+    jest.spyOn(cloudinary, 'uploadPrivateDocument').mockResolvedValue({
+      key: 'cv_test',
+      storageKey: 'forecastiq/private/cvs/cv_test',
+      format: 'pdf',
+      mimeType: 'application/pdf',
+      originalName: 'cv.pdf',
+      bytes: pdf.length,
+    });
+    const del = jest.spyOn(cloudinary, 'deleteAsset').mockResolvedValue({ deleted: true });
+    jest.spyOn(JobApplication, 'create').mockRejectedValue(new Error('db write failed'));
+
+    const res = await postApplication(request(app).post('/api/careers/demand-analyst/applications'))
+      .attach('resumeFile', pdf, { filename: 'cv.pdf', contentType: 'application/pdf' });
+
+    expect(res.status).toBe(500);
+    expect(await JobApplication.countDocuments()).toBe(0);
+    expect(await MediaAsset.countDocuments()).toBe(0);
+    expect(del).toHaveBeenCalledWith({ storageKey: 'forecastiq/private/cvs/cv_test' });
+  });
+
+  test('keeps stored application when notification fails and does not leak internals', async () => {
+    await createPublishedJob();
+    jest.spyOn(cloudinary, 'assertConfigured').mockImplementation(() => {});
+    jest.spyOn(cloudinary, 'uploadPrivateDocument').mockResolvedValue({
+      key: 'cv_test',
+      storageKey: 'forecastiq/private/cvs/cv_test',
+      format: 'pdf',
+      mimeType: 'application/pdf',
+      originalName: 'cv.pdf',
+      bytes: pdf.length,
+    });
+    // sendNotification is best-effort and should not throw; this simulates provider failure.
+    jest.spyOn(mailer, 'sendNotification').mockResolvedValue({ configured: true, ok: false });
+
+    const res = await postApplication(request(app).post('/api/careers/demand-analyst/applications'))
+      .attach('resumeFile', pdf, { filename: 'cv.pdf', contentType: 'application/pdf' });
+
+    expect(res.status).toBe(201);
+    expect(res.body).toEqual({ ok: true, message: 'Your application has been received.' });
+    expect(JSON.stringify(res.body)).not.toContain('forecastiq/private/cvs');
+    expect(JSON.stringify(res.body)).not.toContain('storageKey');
+    expect(await JobApplication.countDocuments()).toBe(1);
+    const appDoc = await JobApplication.findOne().lean();
+    expect(appDoc.notificationStatus).toBe('failed');
+  });
+});
