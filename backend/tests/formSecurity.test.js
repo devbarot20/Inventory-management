@@ -35,4 +35,41 @@ describe('Phase 08 public form security primitives', () => {
     expect(blocked.status).toBe(429);
     expect(blocked.body.error.message).toMatch(/form submissions/i);
   });
+
+  test('form limiter scopes to form POST routes and does not block public CMS GETs (mounting order regression)', async () => {
+    const { Router } = require('express');
+    const app = express();
+    const publicFormRoutes = new Router();
+    const publicCmsRoutes = new Router();
+    const limiter = createFormRateLimiter({ windowMs: 60_000, limit: 10 });
+
+    publicFormRoutes.post('/contact/enquiries', limiter, (req, res) => res.status(201).json({ ok: true }));
+    publicFormRoutes.post('/careers/:slug/applications', limiter, (req, res) => res.status(201).json({ ok: true }));
+    publicCmsRoutes.get('/careers', (req, res) => res.json({ items: [] }));
+    publicCmsRoutes.get('/site/settings', (req, res) => res.json({ item: {} }));
+
+    // Mirrors backend/src/routes/index.js mounting order.
+    app.use('/', publicFormRoutes);
+    app.use('/', publicCmsRoutes);
+    app.use(errorHandler);
+
+    for (let i = 0; i < 12; i++) {
+      const res = await request(app).get('/careers');
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ items: [] });
+    }
+
+    for (let i = 0; i < 10; i++) {
+      const res = await request(app).post('/contact/enquiries').send({});
+      expect(res.status).toBe(201);
+    }
+    const blocked = await request(app).post('/contact/enquiries').send({});
+    expect(blocked.status).toBe(429);
+    expect(blocked.body.error.message).toMatch(/form submissions/i);
+
+    // CMS GETs remain unaffected after form limiter is exhausted.
+    const cmsAfter = await request(app).get('/site/settings');
+    expect(cmsAfter.status).toBe(200);
+    expect(cmsAfter.body).toEqual({ item: {} });
+  });
 });
