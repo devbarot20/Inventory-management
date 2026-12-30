@@ -1,4 +1,4 @@
-import { publicCmsFetch, getPublicSiteSettings } from '@/lib/publicCms';
+import { publicCmsFetch, defaultPublicSiteSettings } from '@/lib/publicCms';
 import HomeClient from '@/components/public/HomeClient';
 
 
@@ -15,7 +15,7 @@ export default async function Home() {
     publicCmsFetch('/faqs', { tags: ['cms:faqs'], revalidate: 300 }),
   ]);
 
-  const settings = settingsRes.data?.item || await getPublicSiteSettings().catch(() => null);
+  const settings = settingsRes.data?.item || defaultPublicSiteSettings();
   const sections = homeRes.data?.items || [];
   const testimonials = testimonialsRes.data?.items || [];
   const faqGroups = faqsRes.data?.groups || [];
