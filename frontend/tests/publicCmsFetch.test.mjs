@@ -88,6 +88,35 @@ test('identical CMS requests with distinct option objects share one upstream fet
   });
 });
 
+test('default revalidation is 900 seconds and preserves tags and deduplication', async () => {
+  const { calls, publicCmsFetch } = makeFetcher(() => jsonResponse({ item: { title: 'About' } }));
+
+  const [first, second] = await Promise.all([
+    publicCmsFetch('/about', { tags: ['cms:about'] }),
+    publicCmsFetch('/about', { tags: ['cms:about'] }),
+  ]);
+
+  assert.deepEqual(first, second);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].options.next, { revalidate: 900, tags: ['cms:about'] });
+  assert.deepEqual(calls[0].options.headers, { Accept: 'application/json' });
+});
+
+test('explicit per-request revalidation overrides are preserved', async () => {
+  const { calls, publicCmsFetch } = makeFetcher(() => jsonResponse({ items: [] }));
+
+  await publicCmsFetch('/articles', { tags: ['cms:blog', 'cms:articles'], revalidate: 300 });
+  await publicCmsFetch('/articles', { tags: ['cms:blog', 'cms:articles'], revalidate: 600 });
+  await publicCmsFetch('/articles', { tags: ['cms:blog', 'cms:articles'], revalidate: 0 });
+
+  assert.equal(calls.length, 3);
+  assert.deepEqual(calls.map((c) => c.options.next), [
+    { revalidate: 300, tags: ['cms:blog', 'cms:articles'] },
+    { revalidate: 600, tags: ['cms:blog', 'cms:articles'] },
+    { revalidate: 0, tags: ['cms:blog', 'cms:articles'] },
+  ]);
+});
+
 test('different paths, queries, tags, and revalidate windows do not collide', async () => {
   const { calls, publicCmsFetch } = makeFetcher((url) => jsonResponse({ url }));
 
@@ -134,10 +163,44 @@ test('response and error handling preserve existing public CMS semantics', async
   });
 });
 
+test('404, 429, and 503 responses are never cached as successful data', async () => {
+  const cases = [
+    [404, { error: { message: 'Not found' } }, { data: null, error: null, notFound: true }],
+    [429, { error: { message: 'Too many requests' } }, { data: null, error: 'Too many requests', notFound: false }],
+    [429, null, { data: null, error: 'Request failed (429)', notFound: false }],
+    [503, null, { data: null, error: 'Request failed (503)', notFound: false }],
+  ];
+
+  for (const [status, body, expected] of cases) {
+    let upstreamCalls = 0;
+    const fetchImpl = async () => {
+      upstreamCalls += 1;
+      return body === null
+        ? { ok: false, status, json: async () => null }
+        : jsonResponse(body, status);
+    };
+    // Fresh React.cache scope per simulated server request.
+    const makeRequestFetcher = () =>
+      createPublicCmsFetch({
+        apiUrl: 'https://cms.example/api',
+        fetchImpl,
+        cacheImpl: createPrimitiveRequestCache(),
+      });
+
+    for (let request = 0; request < 2; request += 1) {
+      const result = await makeRequestFetcher()('/about', { tags: ['cms:about'] });
+      assert.deepEqual(result, expected, `status ${status} request ${request}`);
+    }
+    assert.equal(upstreamCalls, 2, `status ${status} must not be cached as success across requests`);
+  }
+});
+
 test('homepage no longer retries site settings on the backend after a failed fetch', () => {
   const home = readFileSync(join(root, 'src/app/page.js'), 'utf8');
   const lib = readFileSync(join(root, 'src/lib/publicCms.js'), 'utf8');
+  const helper = readFileSync(join(root, 'src/lib/publicCmsFetch.mjs'), 'utf8');
 
+  assert.match(helper, /revalidate = 900/);
   assert.match(lib, /createPublicCmsFetch\(/);
   assert.match(lib, /export function defaultPublicSiteSettings/);
   assert.match(lib, /export async function getPublicSiteSettings/);

@@ -37,7 +37,7 @@ export function createPublicCmsFetch({
     return readCmsResponse(res);
   });
 
-  return async function publicCmsFetch(path, { tags = [], revalidate = 300, query = {} } = {}) {
+  return async function publicCmsFetch(path, { tags = [], revalidate = 900, query = {} } = {}) {
     const params = new URLSearchParams();
     for (const [k, v] of Object.entries(query)) {
       if (v === undefined || v === null || v === '') continue;
