@@ -4,7 +4,7 @@ import { PublicErrorState, PublicEmptyState } from '@/components/public/PublicPr
 
 
 export async function generateMetadata() {
-  const { data } = await publicCmsFetch('/legal/terms', { tags: ['cms:legal', 'cms:legal:terms'], revalidate: 300 });
+  const { data } = await publicCmsFetch('/legal/terms', { tags: ['cms:legal', 'cms:legal:terms'], revalidate: 900 });
   const item = data?.item;
   return {
     title: item ? `${item.title} | ForecastIQ` : 'Terms of Service | ForecastIQ',
@@ -14,7 +14,7 @@ export async function generateMetadata() {
 }
 
 export default async function TermsPage() {
-  const { data, error, notFound } = await publicCmsFetch('/legal/terms', { tags: ['cms:legal', 'cms:legal:terms'], revalidate: 300 });
+  const { data, error, notFound } = await publicCmsFetch('/legal/terms', { tags: ['cms:legal', 'cms:legal:terms'], revalidate: 900 });
   const item = data?.item;
 
   return (

@@ -49,7 +49,7 @@ export function defaultPublicSiteSettings() {
 }
 
 export async function getPublicSiteSettings() {
-  const { data } = await publicCmsFetch('/site/settings', { tags: ['cms:settings'], revalidate: 300 });
+  const { data } = await publicCmsFetch('/site/settings', { tags: ['cms:settings'], revalidate: 900 });
   return buildPublicSiteSettings(data?.item);
 }
 

@@ -9,7 +9,7 @@ export const metadata = {
 };
 
 export default async function FaqPage() {
-  const { data, error } = await publicCmsFetch('/faqs', { tags: ['cms:faqs'], revalidate: 300 });
+  const { data, error } = await publicCmsFetch('/faqs', { tags: ['cms:faqs'], revalidate: 900 });
   const groups = data?.groups || [];
   const hasItems = groups.some((g) => Array.isArray(g.items) && g.items.length > 0);
 

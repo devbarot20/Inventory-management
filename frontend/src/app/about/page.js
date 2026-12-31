@@ -4,7 +4,7 @@ import { PublicErrorState } from '@/components/public/PublicPrimitives';
 
 
 export async function generateMetadata() {
-  const { data } = await publicCmsFetch('/about', { tags: ['cms:about'], revalidate: 300 });
+  const { data } = await publicCmsFetch('/about', { tags: ['cms:about'], revalidate: 900 });
   const item = data?.item;
   return {
     title: item?.seo?.metaTitle || 'About us | ForecastIQ',
@@ -25,7 +25,7 @@ const FALLBACK = {
 };
 
 export default async function AboutPage() {
-  const { data, error } = await publicCmsFetch('/about', { tags: ['cms:about'], revalidate: 300 });
+  const { data, error } = await publicCmsFetch('/about', { tags: ['cms:about'], revalidate: 900 });
   const item = data?.item || FALLBACK;
   const values = Array.isArray(item.values) && item.values.length ? item.values : FALLBACK.values;
   const stack = Array.isArray(item.stack) && item.stack.length ? item.stack : FALLBACK.stack;

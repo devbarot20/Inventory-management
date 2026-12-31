@@ -16,8 +16,8 @@ export default async function BlogPage({ searchParams }) {
   const page = typeof params?.page === 'string' ? params.page : '1';
 
   const [postsRes, catsRes] = await Promise.all([
-    publicCmsFetch('/articles', { tags: ['cms:blog', 'cms:articles'], revalidate: 300, query: { category, search, page, limit: 12 } }),
-    publicCmsFetch('/blog/categories', { tags: ['cms:blog', 'cms:blog:categories'], revalidate: 300 }),
+    publicCmsFetch('/articles', { tags: ['cms:blog', 'cms:articles'], revalidate: 900, query: { category, search, page, limit: 12 } }),
+    publicCmsFetch('/blog/categories', { tags: ['cms:blog', 'cms:blog:categories'], revalidate: 900 }),
   ]);
 
   const items = postsRes.data?.items || [];

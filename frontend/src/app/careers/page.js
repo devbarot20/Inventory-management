@@ -10,7 +10,7 @@ export const metadata = {
 };
 
 export default async function CareersPage() {
-  const { data, error } = await publicCmsFetch('/careers', { tags: ['cms:careers'], revalidate: 300, query: { limit: 100 } });
+  const { data, error } = await publicCmsFetch('/careers', { tags: ['cms:careers'], revalidate: 900, query: { limit: 100 } });
   const items = data?.items || [];
 
   return (

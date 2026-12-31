@@ -204,9 +204,46 @@ test('homepage no longer retries site settings on the backend after a failed fet
   assert.match(lib, /createPublicCmsFetch\(/);
   assert.match(lib, /export function defaultPublicSiteSettings/);
   assert.match(lib, /export async function getPublicSiteSettings/);
-  assert.match(lib, /tags: \['cms:settings'\], revalidate: 300/);
+  assert.match(lib, /tags: \['cms:settings'\], revalidate: 900/);
   assert.match(home, /settingsRes\.data\?\.item \|\| defaultPublicSiteSettings\(\)/);
   assert.doesNotMatch(home, /getPublicSiteSettings/);
+});
+
+test('public CMS call sites use 900s revalidation and preserve tags', () => {
+  const files = [
+    'src/app/about/page.js',
+    'src/app/blog/[slug]/page.js',
+    'src/app/blog/page.js',
+    'src/app/careers/[slug]/page.js',
+    'src/app/careers/page.js',
+    'src/app/clients/page.js',
+    'src/app/contact/page.js',
+    'src/app/faq/page.js',
+    'src/app/page.js',
+    'src/app/privacy/page.js',
+    'src/app/services/[slug]/page.js',
+    'src/app/services/page.js',
+    'src/app/terms/page.js',
+    'src/app/testimonials/page.js',
+    'src/lib/publicCms.js',
+  ];
+
+  let callSites = 0;
+  for (const file of files) {
+    const source = readFileSync(join(root, file), 'utf8');
+    assert.doesNotMatch(source, /revalidate:\s*300/, `${file} still has revalidate: 300`);
+    const matches = source.match(/revalidate:\s*900/g) || [];
+    assert.ok(matches.length > 0, `${file} missing revalidate: 900`);
+    callSites += matches.length;
+  }
+
+  assert.equal(callSites, 25);
+
+  const articles = readFileSync(join(root, 'src/app/blog/[slug]/page.js'), 'utf8');
+  assert.match(articles, /tags: \['cms:blog', `cms:article:\$\{slug\}`\], revalidate: 900/);
+  const home = readFileSync(join(root, 'src/app/page.js'), 'utf8');
+  assert.match(home, /tags: \['cms:home'\], revalidate: 900/);
+  assert.match(home, /tags: \['cms:testimonials'\], revalidate: 900, query: \{ featured: 'true', limit: 3 \}/);
 });
 
 test('duplicate generateMetadata and page fetch sites retain tags and revalidation', () => {
@@ -222,7 +259,8 @@ test('duplicate generateMetadata and page fetch sites retain tags and revalidati
   for (const relPath of pages) {
     const source = readFileSync(join(root, relPath), 'utf8');
     assert.match(source, /export async function generateMetadata/, relPath);
-    assert.match(source, /revalidate: 300/, relPath);
+    assert.match(source, /revalidate: 900/, relPath);
+    assert.doesNotMatch(source, /revalidate:\s*300/, relPath);
     assert.match(source, /publicCmsFetch/, relPath);
   }
 });

@@ -10,7 +10,7 @@ export const metadata = {
 };
 
 export default async function ServicesPage() {
-  const { data, error } = await publicCmsFetch('/services', { tags: ['cms:services'], revalidate: 300, query: { limit: 100 } });
+  const { data, error } = await publicCmsFetch('/services', { tags: ['cms:services'], revalidate: 900, query: { limit: 100 } });
   const items = data?.items || [];
 
   return (

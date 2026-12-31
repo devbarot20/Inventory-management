@@ -9,7 +9,7 @@ export const metadata = {
 };
 
 export default async function ClientsPage() {
-  const { data, error } = await publicCmsFetch('/clients', { tags: ['cms:clients'], revalidate: 300, query: { limit: 100 } });
+  const { data, error } = await publicCmsFetch('/clients', { tags: ['cms:clients'], revalidate: 900, query: { limit: 100 } });
   const items = data?.items || [];
 
   return (

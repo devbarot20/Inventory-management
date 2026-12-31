@@ -15,7 +15,7 @@ export async function generateMetadata() {
 }
 
 export default async function ContactPage() {
-  const settingsRes = await publicCmsFetch('/site/settings', { tags: ['cms:settings'], revalidate: 300 });
+  const settingsRes = await publicCmsFetch('/site/settings', { tags: ['cms:settings'], revalidate: 900 });
   const settings = settingsRes.data?.item || null;
   const contact = settings?.contactBlock || { heading: 'Contact ForecastIQ', intro: 'Questions, feedback or a bug to report? Send us a message.', email: 'hello@forecastiq.app', phone: '', address: '' };
 

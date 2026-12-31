@@ -7,7 +7,7 @@ import { PublicErrorState } from '@/components/public/PublicPrimitives';
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
-  const { data } = await publicCmsFetch(`/services/${slug}`, { tags: ['cms:services', `cms:service:${slug}`], revalidate: 300 });
+  const { data } = await publicCmsFetch(`/services/${slug}`, { tags: ['cms:services', `cms:service:${slug}`], revalidate: 900 });
   const item = data?.item;
   if (!item) return { title: 'Service | ForecastIQ' };
   return {
@@ -24,7 +24,7 @@ export async function generateMetadata({ params }) {
 
 export default async function ServiceDetailPage({ params }) {
   const { slug } = await params;
-  const { data, error, notFound: missing } = await publicCmsFetch(`/services/${slug}`, { tags: ['cms:services', `cms:service:${slug}`], revalidate: 300 });
+  const { data, error, notFound: missing } = await publicCmsFetch(`/services/${slug}`, { tags: ['cms:services', `cms:service:${slug}`], revalidate: 900 });
   if (missing) notFound();
   const item = data?.item;
   if (!item && error) {

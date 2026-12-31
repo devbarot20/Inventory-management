@@ -9,10 +9,10 @@ export const metadata = {
 
 export default async function Home() {
   const [settingsRes, homeRes, testimonialsRes, faqsRes] = await Promise.all([
-    publicCmsFetch('/site/settings', { tags: ['cms:settings'], revalidate: 300 }),
-    publicCmsFetch('/home/sections', { tags: ['cms:home'], revalidate: 300 }),
-    publicCmsFetch('/testimonials', { tags: ['cms:testimonials'], revalidate: 300, query: { featured: 'true', limit: 3 } }),
-    publicCmsFetch('/faqs', { tags: ['cms:faqs'], revalidate: 300 }),
+    publicCmsFetch('/site/settings', { tags: ['cms:settings'], revalidate: 900 }),
+    publicCmsFetch('/home/sections', { tags: ['cms:home'], revalidate: 900 }),
+    publicCmsFetch('/testimonials', { tags: ['cms:testimonials'], revalidate: 900, query: { featured: 'true', limit: 3 } }),
+    publicCmsFetch('/faqs', { tags: ['cms:faqs'], revalidate: 900 }),
   ]);
 
   const settings = settingsRes.data?.item || defaultPublicSiteSettings();

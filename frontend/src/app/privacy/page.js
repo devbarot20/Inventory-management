@@ -4,7 +4,7 @@ import { PublicErrorState, PublicEmptyState } from '@/components/public/PublicPr
 
 
 export async function generateMetadata() {
-  const { data } = await publicCmsFetch('/legal/privacy', { tags: ['cms:legal', 'cms:legal:privacy'], revalidate: 300 });
+  const { data } = await publicCmsFetch('/legal/privacy', { tags: ['cms:legal', 'cms:legal:privacy'], revalidate: 900 });
   const item = data?.item;
   return {
     title: item ? `${item.title} | ForecastIQ` : 'Privacy Policy | ForecastIQ',
@@ -14,7 +14,7 @@ export async function generateMetadata() {
 }
 
 export default async function PrivacyPage() {
-  const { data, error, notFound } = await publicCmsFetch('/legal/privacy', { tags: ['cms:legal', 'cms:legal:privacy'], revalidate: 300 });
+  const { data, error, notFound } = await publicCmsFetch('/legal/privacy', { tags: ['cms:legal', 'cms:legal:privacy'], revalidate: 900 });
   const item = data?.item;
 
   return (

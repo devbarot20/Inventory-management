@@ -15,7 +15,7 @@ function Stars({ rating }) {
 }
 
 export default async function TestimonialsPage() {
-  const { data, error } = await publicCmsFetch('/testimonials', { tags: ['cms:testimonials'], revalidate: 300, query: { limit: 100 } });
+  const { data, error } = await publicCmsFetch('/testimonials', { tags: ['cms:testimonials'], revalidate: 900, query: { limit: 100 } });
   const items = data?.items || [];
 
   return (

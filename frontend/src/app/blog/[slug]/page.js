@@ -7,7 +7,7 @@ import { PublicErrorState } from '@/components/public/PublicPrimitives';
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
-  const { data } = await publicCmsFetch(`/articles/${slug}`, { tags: ['cms:blog', `cms:article:${slug}`], revalidate: 300 });
+  const { data } = await publicCmsFetch(`/articles/${slug}`, { tags: ['cms:blog', `cms:article:${slug}`], revalidate: 900 });
   const item = data?.item;
   if (!item) return { title: 'Blog | ForecastIQ' };
   return {
@@ -25,7 +25,7 @@ export async function generateMetadata({ params }) {
 
 export default async function BlogDetailPage({ params }) {
   const { slug } = await params;
-  const { data, error, notFound: missing } = await publicCmsFetch(`/articles/${slug}`, { tags: ['cms:blog', `cms:article:${slug}`], revalidate: 300 });
+  const { data, error, notFound: missing } = await publicCmsFetch(`/articles/${slug}`, { tags: ['cms:blog', `cms:article:${slug}`], revalidate: 900 });
   if (missing) notFound();
   const item = data?.item;
   if (!item && error) return <main className="mx-auto max-w-4xl px-4 py-20"><PublicErrorState message={error} /></main>;
