@@ -17,7 +17,7 @@ export async function generateMetadata() {
 export default async function ContactPage() {
   const settingsRes = await publicCmsFetch('/site/settings', { tags: ['cms:settings'], revalidate: 900 });
   const settings = settingsRes.data?.item || null;
-  const contact = settings?.contactBlock || { heading: 'Contact ForecastIQ', intro: 'Questions, feedback or a bug to report? Send us a message.', email: 'hello@forecastiq.app', phone: '', address: '' };
+  const contact = settings?.contactBlock || { heading: 'Contact ForecastIQ', intro: 'Questions, feedback or a bug to report? Send us a message.', email: 'forecastiq.team@gmail.com', phone: '', address: '' };
 
   return (
     <main>
@@ -42,7 +42,7 @@ export default async function ContactPage() {
                 </div>
                 <div>
                   <p className="text-sm font-semibold text-slate-900 dark:text-zinc-100">Email</p>
-                  <a href={`mailto:${contact.email || 'hello@forecastiq.app'}`} className="text-sm text-indigo-600 hover:underline dark:text-indigo-400">{contact.email || 'hello@forecastiq.app'}</a>
+                  <a href={`mailto:${contact.email || 'forecastiq.team@gmail.com'}`} className="text-sm text-indigo-600 hover:underline dark:text-indigo-400">{contact.email || 'forecastiq.team@gmail.com'}</a>
                 </div>
               </div>
               {contact.phone ? (
